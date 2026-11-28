@@ -371,6 +371,18 @@ def _google_vision_text(image, confidences=None):
     return (result.get("fullTextAnnotation") or {}).get("text", "")
 
 
+_vision_failure = threading.local()
+
+
+def _remember_vision_failure(error):
+    """Keep why Vision failed (key redacted) so the scan result can show it."""
+    message = str(error)
+    key = _google_vision_key()
+    if key:
+        message = message.replace(key, "[key]")
+    _vision_failure.message = message[:300]
+
+
 _gemini_rest_until = {}  # key variable name -> time.monotonic() when it may be used again
 _gemini_hints = threading.local()
 
@@ -556,6 +568,7 @@ def _image_text(image, confidences=None):
             return _google_vision_text(image, confidences), "google-vision"
         except Exception as error:
             print(f"Google Vision OCR failed, falling back to Tesseract: {error}")
+            _remember_vision_failure(error)
     return _ocr_image(image), "tesseract"
 
 
@@ -1706,6 +1719,7 @@ def parse_prescription_medicines(file_storage):
     text = ""
     provider = ""
     confidences = {}
+    _vision_failure.message = ""
     _gemini_hints.value = {}
     try:
         file_storage.save(str(stored_path))
@@ -1738,15 +1752,20 @@ def parse_prescription_medicines(file_storage):
     hints = getattr(_gemini_hints, "value", None) or {}
     _gemini_hints.value = None
     medicines, unmatched = _extract_medicines(text, confidences, hints)
+    vision_error = getattr(_vision_failure, "message", "")
     warning = None
     if _handwriting_suspected(text):
         warning = (
             "This looks handwritten or too unclear to read reliably, so any names below "
             "are guesses. Ask your pharmacist or doctor to read it, or type the names yourself."
         )
-        if provider == "tesseract":
+        if provider == "tesseract" and not vision_error:
             warning += (" A cloud handwriting reader (Google Vision) is not enabled on this "
                         "server; it handles handwriting better than the local reader.")
+    if provider == "tesseract" and vision_error:
+        note = (f"Google Vision is set up but failed, so the local reader was used instead "
+                f"({vision_error}).")
+        warning = f"{warning} {note}" if warning else note
     if medicines:
         message = "Confirm each match against the paper prescription, or change it, before acting on it."
     else:
