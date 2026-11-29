@@ -435,3 +435,38 @@ def prescription_ocr_api():
     result = parse_prescription_medicines(file)
 
     return jsonify(result)
+
+
+# ==========================================================
+# Scans and reports guide (MRI, CT, X-ray, ultrasound)
+# ==========================================================
+
+@medicine_bp.route("/scans", methods=["GET"])
+def scan_guide_api():
+    from backend.scan_guide import get_guide
+
+    return jsonify({"success": True, "data": get_guide()})
+
+
+@medicine_bp.route("/scan-report", methods=["POST"])
+def scan_report_api():
+    """Explain a written scan report in simple words. Accepts JSON {"text": ...}, a form
+    field "text", or an uploaded file "file" (JPG, PNG, PDF or TXT). Never diagnoses."""
+    from backend import report_explainer
+
+    text = ""
+    images = []
+    if request.is_json:
+        text = str((request.get_json(silent=True) or {}).get("text") or "")
+    else:
+        text = request.form.get("text", "")
+        upload = request.files.get("file")
+        if upload is not None and upload.filename:
+            file_text, images, error = report_explainer.read_upload(upload)
+            if error:
+                return jsonify({"success": False, "message": error}), 400
+            text = (text + "\n" + file_text).strip()
+    if not text.strip() and not images:
+        return jsonify({"success": False,
+                        "message": "Paste the text of your report or upload a photo or PDF of it."}), 400
+    return jsonify(report_explainer.explain(text, images))

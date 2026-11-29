@@ -85,6 +85,18 @@ def disease_page():
     return render_template("disease_guidance.html")
 
 
+@app.route("/scans")
+@app.route("/mri")
+@app.route("/scan-reports")
+def scans_page():
+    """MRI, CT, X-ray and ultrasound guide, plus the scan report explainer."""
+    from backend.report_explainer import ai_enabled
+    from backend.scan_guide import get_guide
+
+    return render_template("scan_guide.html", guide=get_guide(), ai_reports=ai_enabled(),
+                           active_scan=request.args.get("scan", "mri"))
+
+
 @app.route("/assistant")
 def assistant_page():
     """Render AI health assistant chat interface."""
