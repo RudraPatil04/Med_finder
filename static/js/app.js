@@ -1131,10 +1131,106 @@
                 (savedTopics ? " and " + savedTopics + " MedlinePlus topics" : "") + " available.");
         });
 
+        // Live suggestions under the search box: curated guides, saved topics and related spellings.
+        const suggest = document.getElementById("diseaseSuggest");
+        let suggestItems = [];
+        let suggestIndex = -1;
+        let suggestRequestId = 0;
+
+        function closeSuggest() {
+            if (!suggest) return;
+            suggest.hidden = true;
+            suggest.innerHTML = "";
+            suggestItems = [];
+            suggestIndex = -1;
+            if (input) input.setAttribute("aria-expanded", "false");
+        }
+
+        function paintSuggest() {
+            if (!suggest) return;
+            suggest.innerHTML = suggestItems.map(function (item, i) {
+                return '<li role="option" id="suggest-' + i + '" data-index="' + i + '" aria-selected="' + (i === suggestIndex) + '"' +
+                    (i === suggestIndex ? ' class="active"' : '') + '><strong>' + escapeHtml(item.name) + '</strong>' +
+                    '<small>' + escapeHtml(item.category || "") + '</small></li>';
+            }).join("");
+            suggest.hidden = !suggestItems.length;
+            if (input) {
+                input.setAttribute("aria-expanded", String(!!suggestItems.length));
+                if (suggestIndex >= 0) input.setAttribute("aria-activedescendant", "suggest-" + suggestIndex);
+                else input.removeAttribute("aria-activedescendant");
+            }
+        }
+
+        const loadSuggestions = debounce(async function (query) {
+            const mine = ++suggestRequestId;
+            const response = await fetchJson("/api/disease/search?q=" + encodeURIComponent(query));
+            if (mine !== suggestRequestId || query !== currentQuery()) return;
+            suggestItems = response && response.success && Array.isArray(response.data) ? response.data.slice(0, 8) : [];
+            suggestIndex = -1;
+            paintSuggest();
+            if (suggestItems.length) announce(suggestItems.length + " suggestions. Use the arrow keys to choose.");
+        }, 150);
+
+        function chooseSuggestion(item) {
+            if (!item) return;
+            const siblings = suggestItems.slice();
+            closeSuggest();
+            if (input) input.value = item.name;
+            suggestRequestId++;
+            listRequestId++;
+            active = item.id;
+            renderDiseaseList(siblings, item.name);
+            const curated = diseases.find((x) => x.id === item.id);
+            if (curated) {
+                showDisease(curated);
+                announce("Showing guidance for " + curated.name + ".");
+            } else {
+                openById(item.id);
+            }
+        }
+
+        if (suggest) {
+            suggest.addEventListener("mousedown", function (event) {
+                const li = event.target.closest("li[data-index]");
+                if (!li) return;
+                event.preventDefault();
+                chooseSuggestion(suggestItems[Number(li.dataset.index)]);
+            });
+        }
+        if (input) {
+            input.addEventListener("input", function () {
+                const query = currentQuery();
+                if (query.length < 2) {
+                    suggestRequestId++;
+                    closeSuggest();
+                } else {
+                    loadSuggestions(query);
+                }
+            });
+            input.addEventListener("keydown", function (event) {
+                if (!suggestItems.length) return;
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const step = event.key === "ArrowDown" ? 1 : -1;
+                    suggestIndex = (suggestIndex + step + suggestItems.length + 1) % (suggestItems.length + 1);
+                    if (suggestIndex === suggestItems.length) suggestIndex = -1;
+                    paintSuggest();
+                } else if (event.key === "Enter" && suggestIndex >= 0) {
+                    event.preventDefault();
+                    chooseSuggestion(suggestItems[suggestIndex]);
+                } else if (event.key === "Escape") {
+                    closeSuggest();
+                }
+            });
+            input.addEventListener("blur", function () { setTimeout(closeSuggest, 120); });
+        }
+
         if (input) input.addEventListener("input", filterList);
         if (form) {
             form.addEventListener("submit", function (event) {
                 event.preventDefault();
+                suggestRequestId++;
+                closeSuggest();
                 lookUp();
             });
         }
@@ -1361,7 +1457,7 @@
 
         function otherMatches(matches) {
             if (!Array.isArray(matches) || !matches.length) return '';
-            return '<section class="info-panel other-matches"><h3>Other matching topics</h3><div class="badge-row disease-chips">' +
+            return '<section class="info-panel other-matches"><h3>Related conditions</h3><div class="badge-row disease-chips">' +
                 matches.map((m) => '<button type="button" class="badge secondary" data-show-id="' + escapeHtml(m.id) + '">' +
                     escapeHtml(m.name) + '</button>').join("") + '</div></section>';
         }

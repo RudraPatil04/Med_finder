@@ -3144,3 +3144,53 @@ button,
 .other-matches .disease-chips {
     margin-top: 12px;
 }
+
+/* Disease page: live suggestions */
+.disease-search {
+    position: relative;
+}
+
+.disease-suggest {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    margin: 0;
+    padding: 6px;
+    max-height: 340px;
+    overflow-y: auto;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+    list-style: none;
+    text-align: left;
+}
+
+.disease-suggest[hidden] {
+    display: none;
+}
+
+.disease-suggest li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 10px;
+    padding: 9px 12px;
+    cursor: pointer;
+}
+
+.disease-suggest li strong {
+    font-size: 14px;
+}
+
+.disease-suggest li small {
+    color: rgba(31, 41, 55, 0.6);
+    font-size: 12px;
+}
+
+.disease-suggest li:hover,
+.disease-suggest li.active {
+    background: rgba(13, 148, 136, 0.1);
+}

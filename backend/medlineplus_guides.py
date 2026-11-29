@@ -6,6 +6,7 @@ medicines are listed for these topics: related medicines stay limited to the cur
 guides, which use only the local catalog.
 """
 
+import difflib
 import json
 import re
 import threading
@@ -104,7 +105,40 @@ def _search_titles(q, state, limit):
         if key is not None:
             scored.append((key, index))
     scored.sort()
-    return [(key[0], state["topics"][index]) for key, index in scored[:limit]]
+    results = [(key[0], state["topics"][index]) for key, index in scored[:limit]]
+    if len(results) < limit:
+        seen = {topic["id"] for _t, topic in results}
+        results += [(5, topic) for topic in _related(q, state, limit - len(results)) if topic["id"] not in seen]
+    return results
+
+
+# Words too common in topic titles to show that two topics are related.
+_GENERIC = {"pain", "disease", "disorder", "problem", "injury", "infection", "and", "of", "in", "the",
+            "for", "or", "other", "care", "health", "test", "syndrome", "cancer", "children", "women", "men"}
+
+
+def _related(q, state, limit):
+    """Topics that share a meaningful word with the query, or have a near-spelling (typos)."""
+    q_words = [w for w in q.split() if w not in _GENERIC and len(w) > 2] or [w for w in q.split() if len(w) > 2]
+    scored = []
+    n = max(len(q_words), 1)
+    for index, labels in enumerate(state["names"]):
+        best = 0.0
+        for i, (label, words) in enumerate(labels):
+            total = 0.0
+            for w in q_words:
+                if w in words:
+                    total += 1.0
+                else:       # near-spelling (typos): "kidny" ~ "kidney"
+                    ratio = max((difflib.SequenceMatcher(None, w, lw).ratio()
+                                 for lw in words if len(lw) > 3 and abs(len(lw) - len(w)) <= 3), default=0)
+                    total += ratio if ratio >= 0.82 else 0
+            score = total / n - (0.05 if i else 0)     # a synonym is a weaker signal than the title
+            best = max(best, score)
+        if best > 0.4:
+            scored.append((-best, len(labels[0][0]), index))
+    scored.sort()
+    return [state["topics"][index] for _s, _l, index in scored[:limit]]
 
 
 def source_info():

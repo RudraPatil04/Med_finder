@@ -44,3 +44,29 @@ class SymptomPhraseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RelatedSuggestionTests(unittest.TestCase):
+    def test_typos_and_partial_words_still_suggest(self):
+        for query, name in [("hart pain", "Heart Attack"), ("kidny stone", "Kidney Stones"),
+                            ("asthama", "Asthma"), ("migrane", "Migraine"), ("sugr", "Diabetes")]:
+            guide, _ = find_guides(query)
+            self.assertIsNotNone(guide, query)
+            self.assertEqual(guide["name"], name, query)
+
+    def test_related_list_is_filled(self):
+        _, others = find_guides("heart")
+        self.assertGreaterEqual(len(others), 4)
+
+    def test_search_route_and_nonsense(self):
+        from backend.app import app
+        client = app.test_client()
+        names = [x["name"] for x in client.get("/api/disease/search?q=heart%20pain").get_json()["data"]]
+        self.assertEqual(names[0], "Chest Pain")
+        self.assertIn("Heart Attack", names)
+        self.assertEqual(client.get("/api/disease/search?q=zorblax").get_json()["data"], [])
+
+    def test_page_has_suggestion_list(self):
+        from pathlib import Path
+        html = (Path(__file__).parent / "templates" / "disease_guidance.html").read_text(encoding="utf-8")
+        self.assertIn('id="diseaseSuggest"', html)

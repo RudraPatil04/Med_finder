@@ -12,7 +12,8 @@
 
     <form class="disease-search glass" id="diseaseSearchForm">
         <span class="search-icon icon icon-search"></span>
-        <input id="diseaseSearchInput" type="search" placeholder="Search any condition or symptom, e.g. dengue, piles, kidney stone" aria-label="Search diseases" autocomplete="off">
+        <input id="diseaseSearchInput" type="search" placeholder="Search any condition or symptom, e.g. dengue, piles, kidney stone" aria-label="Search diseases" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="diseaseSuggest" aria-autocomplete="list">
+        <ul class="disease-suggest" id="diseaseSuggest" role="listbox" hidden></ul>
     </form>
     <p class="sr-only" id="diseaseStatus" role="status" aria-live="polite"></p>
 
