@@ -1650,9 +1650,8 @@
             medicineVisual(m, "medicine-art", m.rx ? '<span class="rx-badge">Prescription</span>' : '') +
             '<div class="detail-price-panel"><div class="price' + (m.price ? '' : ' price-missing') + '">' + priceLabel(m) + '</div><div class="mrp">' + priceProvenance(m) + '</div></div>' +
             buyActions(item.buy_links, m) +
-            '<section class="cheaper-panel detail-cheaper" id="cheaperAlternatives" hidden></section>' +
             '</section>' +
-            '<section><article class="panel surface-only detail-copy">' +
+            '<section class="detail-main"><article class="panel surface-only detail-copy">' +
             '<div class="badge-row"><span class="badge">' + escapeHtml(m.category || "Medicine") + '</span><span class="badge secondary">' + escapeHtml(m.form || "Form") + '</span>' +
             (m.apiSource ? '<span class="badge secondary">Live catalog record</span>' : '') + '</div>' +
             '<h1>' + escapeHtml(m.name) + '</h1><p class="subline">' + escapeHtml(m.brand || "Brand") + (m.manufacturer ? ' | by ' + escapeHtml(m.manufacturer) : '') + '</p>' +
@@ -1661,6 +1660,10 @@
             '</article>' +
             '<article class="ai-panel" id="detailSummary" aria-live="polite"><h2><span class="icon icon-shuffle"></span> Price summary</h2>' +
             '<p data-summary-text>Checking same-composition options and prices…</p></article>' +
+            '</section>' +
+            // Full width under the photo and the facts, so the comparison is easy to read.
+            '<section class="cheaper-panel detail-cheaper" id="cheaperAlternatives" hidden></section>' +
+            '<section class="detail-more">' +
             '<div class="detail-info-grid">' +
             usesCard(item.ingredient_uses, item.ingredient_uses_note) +
             infoCard("Side Effects", "shield", ["Check the product label", "Report unusual reactions"]) +
