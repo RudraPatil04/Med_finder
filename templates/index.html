@@ -1,130 +1,187 @@
 {% extends "base.html" %}
 
-{% block title %}MED FINDER - Find Medicines Smarter with AI{% endblock %}
+{% block title %}Med Finder - Same medicine, smaller bill{% endblock %}
 {% block body_class %}home-page{% endblock %}
 
+{% set img = "https://onemg.gumlet.io/a_ignore,w_380,h_380,c_fit,q_auto,f_auto/" %}
+
 {% block content %}
-<section class="hero-section">
-    <div class="soft-orbit orbit-one"></div>
-    <div class="soft-orbit orbit-two"></div>
-    <div class="hero-inner">
-        <div class="hero-copy">
-            <div class="pill-label"><span class="icon icon-sparkles"></span> Powered by AI | 350,000+ medicines indexed</div>
-            <h1>Find Medicines <span>Smarter</span><br>with AI</h1>
-            <p>Search compositions, compare prices, discover cheaper generics, and scan prescriptions instantly. Built for patients, pharmacists, and clinicians.</p>
+<div class="wrap">
+    <section class="home-hero" aria-labelledby="homeTitle">
+        <div class="hero-box">
+            <div>
+                <span class="kicker"><span class="icon icon-check" aria-hidden="true"></span>Matched by ingredients and strength, never by name</span>
+                <h1 id="homeTitle">Same medicine.<br>Smaller bill.</h1>
+                <p class="lead">Search the brand on your strip. We show brands with the same recorded composition, priced per tablet, with the date each price was checked.</p>
+
+                <form class="big-search" data-global-search role="search">
+                    <span class="icon icon-search" aria-hidden="true"></span>
+                    <input type="search" name="q" placeholder="e.g. Dolo 650, Pan 40, Allegra 120" aria-label="Search medicines" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroSuggestions">
+                    <div class="search-suggest" id="heroSuggestions" role="listbox" aria-label="Medicines with a working price comparison" hidden></div>
+                    <button class="pf-btn" type="submit">Find cheaper</button>
+                </form>
+
+                <div class="try-row">
+                    <a class="chip" href="/search?q=Dolo%20650">Dolo 650</a>
+                    <a class="chip" href="/search?q=Pan%2040">Pan 40</a>
+                    <a class="chip" href="/search?q=Allegra%20120">Allegra 120</a>
+                    <a class="chip" href="/search?q=Telma%2040">Telma 40</a>
+                    <a class="scan-link" href="/scanner"><span class="icon icon-upload" aria-hidden="true"></span>or upload a prescription</a>
+                </div>
+            </div>
+
+            <div class="hero-stage" aria-label="Example comparison from the catalog">
+                <a class="pack-card" href="/medicine/7087">
+                    <div class="pack-img"><img src="{{ img }}ko6rsu9xwrdb7hrmmszr.jpg" alt="Dolo 650 pack" loading="eager"></div>
+                    <b>Dolo 650</b>
+                    <small>Paracetamol 650 mg · 15 tablets</small>
+                    <div class="per"><strong>&#8377;1.68</strong><span>per tablet</span></div>
+                </a>
+                <a class="pack-card better" href="/search?q=Reximol%20650">
+                    <div class="pack-img no-photo"><div class="carton-tile"><b>Reximol 650</b><small>Paracetamol 650 mg</small></div></div>
+                    <b>Reximol 650</b>
+                    <small>Paracetamol 650 mg · 10 tablets</small>
+                    <div class="per"><strong>&#8377;0.87</strong><span>per tablet</span></div>
+                </a>
+                <div class="verdict">
+                    <div class="big">48%<br>less</div>
+                    <p>Same recorded ingredients and strength.<br>Both prices checked 16 Nov 2026.</p>
+                    <div class="total">15 tablets: &#8377;13.05<br><s>&#8377;25.18</s></div>
+                </div>
+            </div>
         </div>
 
-        <form class="hero-search glass" data-global-search>
-            <span class="search-icon icon icon-search"></span>
-            <input type="search" name="q" placeholder="Search 350,000+ medicines, brands, compositions…" aria-label="Search medicines" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroSuggestions">
-            <div class="search-suggest" id="heroSuggestions" role="listbox" aria-label="Medicines with a working price comparison" hidden></div>
-            <button class="voice-btn" type="button" aria-label="Voice search" title="Voice search"><span class="icon icon-mic"></span></button>
-            <a class="upload-btn" href="/scanner"><span class="icon icon-upload"></span> Prescription</a>
-            <button class="btn btn-gradient" type="submit">Search <span class="icon icon-arrow-right"></span></button>
-        </form>
-
-        <div class="popular-row">
-            <span>Popular:</span>
-            <a href="/search?q=Paracetamol">Paracetamol</a>
-            <a href="/search?q=Dolo%20650">Dolo 650</a>
-            <a href="/search?q=Azithromycin">Azithromycin</a>
-            <a href="/search?q=Metformin">Metformin</a>
-            <a href="/search?q=Cetirizine">Cetirizine</a>
+        <div class="trust-strip">
+            <div><span class="icon icon-pill" aria-hidden="true"></span><span><b>3.48 lakh</b><span class="sub">medicines in the catalog</span></span></div>
+            <div><span class="icon icon-flask" aria-hidden="true"></span><span><b>4-point match</b><span class="sub">ingredients, strength, form and release</span></span></div>
+            <div><span class="icon icon-calendar" aria-hidden="true"></span><span><b>Dated prices</b><span class="sub">a saving is shown only when both prices are recent</span></span></div>
+            <div><span class="icon icon-landmark" aria-hidden="true"></span><span><b>Jan Aushadhi</b><span class="sub">government generic list prices alongside</span></span></div>
         </div>
+    </section>
 
-        <div class="trust-grid">
-            <article class="glass card-hover">
-                <span class="feature-icon"><span class="icon icon-zap"></span></span>
-                <h2>Instant search</h2>
-                <p>Live results from your SQLite medicine database.</p>
+    <section class="home-sec" id="how-it-works" aria-labelledby="howTitle">
+        <div class="sec-head"><div><h2 id="howTitle">How it works</h2><p>Three steps from the strip in your hand to a cheaper option to ask about.</p></div></div>
+        <div class="steps">
+            <article class="step">
+                <span class="n">1</span>
+                <h3>Search or scan</h3>
+                <p>Type the brand, or upload a prescription and confirm each medicine we read.</p>
+                <div class="demo"><div><span>Dolo 650 Tablet</span><span class="ok"><span class="icon icon-check" aria-hidden="true"></span>Found</span></div><div><span>Pan 40 Tablet</span><span class="ok"><span class="icon icon-check" aria-hidden="true"></span>Found</span></div></div>
             </article>
-            <article class="glass card-hover">
-                <span class="feature-icon"><span class="icon icon-shield"></span></span>
-                <h2>Verified data</h2>
-                <p>Uses the MED FINDER ETL-backed medicine records.</p>
+            <article class="step">
+                <span class="n">2</span>
+                <h3>We match the composition</h3>
+                <p>Only products with the same ingredients, strength, form and release type are compared.</p>
+                <div class="demo"><div><span>Paracetamol</span><span class="ok"><span class="icon icon-check" aria-hidden="true"></span>same</span></div><div><span>650 mg · tablet</span><span class="ok"><span class="icon icon-check" aria-hidden="true"></span>same</span></div></div>
             </article>
-            <article class="glass card-hover">
-                <span class="feature-icon"><span class="icon icon-heart"></span></span>
-                <h2>AI guidance</h2>
-                <p>Ready for the existing AI service when enabled.</p>
+            <article class="step">
+                <span class="n">3</span>
+                <h3>Compare per tablet</h3>
+                <p>Pack sizes differ, so every price is also shown per tablet, with where and when it was checked.</p>
+                <div class="demo"><div><span>Reximol 650</span><b>&#8377;0.87 / tablet</b></div><div><span>Dolo 650</span><b>&#8377;1.68 / tablet</b></div></div>
             </article>
         </div>
-    </div>
-</section>
+    </section>
 
-<section class="section app-shell">
-    <div class="section-heading">
-        <span class="eyebrow">Quick Services</span>
-        <h2>Everything you need in one place</h2>
-    </div>
-    <div class="service-grid">
-        <a class="service-card card-hover" href="/search"><span class="tag">Popular</span><span class="feature-icon soft"><span class="icon icon-search"></span></span><strong>Search Medicines</strong><small>Live search across the database</small></a>
-        <a class="service-card card-hover" href="/scanner"><span class="tag">New</span><span class="feature-icon soft"><span class="icon icon-scan"></span></span><strong>Scan Prescription</strong><small>OCR-ready upload workflow</small></a>
-        <a class="service-card card-hover" href="/disease"><span class="feature-icon soft"><span class="icon icon-stethoscope"></span></span><strong>Disease Guidance</strong><small>Symptoms and lifestyle guidance</small></a>
-        <a class="service-card card-hover" href="/assistant"><span class="tag">AI</span><span class="feature-icon soft"><span class="icon icon-bot"></span></span><strong>AI Assistant</strong><small>Ask anything, safely</small></a>
-        <a class="service-card card-hover" href="/"><span class="tag muted">Soon</span><span class="feature-icon soft"><span class="icon icon-map"></span></span><strong>Nearby Pharmacies</strong><small>Location-based results</small></a>
-    </div>
-</section>
-
-<section class="section app-shell">
-    <div class="section-heading">
-        <span class="eyebrow">Categories</span>
-        <h2>Browse by medicine category</h2>
-    </div>
-    <div class="category-grid">
-        {% for name, icon, count in [
-            ("Pain Relief", "pill", "12,480"),
-            ("Antibiotic", "shield", "8,320"),
-            ("Diabetes", "activity", "4,210"),
-            ("Cardiac", "heart", "5,560"),
-            ("Allergy", "sparkles", "3,120"),
-            ("Gastro", "stethoscope", "6,480"),
-            ("Vitamins", "plus", "9,800"),
-            ("Skin Care", "sparkles", "4,260")
-        ] %}
-        <a class="category-card card-hover" href="/search?q={{ name }}">
-            <span class="category-icon icon icon-{{ icon }}"></span>
-            <span><strong>{{ name }}</strong><small>{{ count }} medicines</small></span>
-        </a>
-        {% endfor %}
-    </div>
-</section>
-
-<section class="section app-shell">
-    <div class="split-heading">
-        <div><span class="eyebrow">Trending</span><h2>Popular medicines this week</h2></div>
-        <a href="/search">View all <span class="icon icon-arrow-right"></span></a>
-    </div>
-    <div class="medicine-grid" id="homeMedicines" data-home-medicines></div>
-</section>
-
-<section class="feature-band">
-    <div class="app-shell">
-        <div class="section-heading">
-            <span class="eyebrow">Features</span>
-            <h2>A better way to search medicines</h2>
+    <section class="home-sec" aria-labelledby="dealsTitle">
+        <div class="sec-head">
+            <div><h2 id="dealsTitle">Big verified savings</h2><p>Brands with a cheaper same-composition option, both prices checked in November 2026.</p></div>
+            <a href="/search">Search all medicines <span class="icon icon-chevron-right" aria-hidden="true"></span></a>
         </div>
-        <div class="feature-grid">
-            <article class="glass card-hover"><span class="feature-icon"><span class="icon icon-search"></span></span><h3>Composition Search</h3><p>Find medicines by ingredient, brand, or use case.</p></article>
-            <article class="glass card-hover"><span class="feature-icon"><span class="icon icon-sparkles"></span></span><h3>AI Recommendations</h3><p>Designed for your existing recommendation service.</p></article>
-            <article class="glass card-hover"><span class="feature-icon"><span class="icon icon-scan"></span></span><h3>Prescription OCR</h3><p>Upload prescriptions and prepare structured results.</p></article>
-            <article class="glass card-hover"><span class="feature-icon"><span class="icon icon-stethoscope"></span></span><h3>Disease Guidance</h3><p>Understand conditions in plain language.</p></article>
-            <article class="glass card-hover"><span class="feature-icon"><span class="icon icon-shield"></span></span><h3>Safety First</h3><p>Warnings and prescription labels stay visible.</p></article>
-            <article class="glass card-hover"><span class="feature-icon"><span class="icon icon-zap"></span></span><h3>Blazing Fast</h3><p>Quick, focused search built for everyday medicine lookup.</p></article>
+        <div class="deal-grid">
+            <a class="deal" href="/medicine/61000">
+                <div class="photo"><img src="{{ img }}f88f5978671d49a2b5d14aad3f7158ce.jpg" alt="Allegra 120mg pack" loading="lazy"><span class="pf-save">up to 88% less</span><span class="pf-rx">Rx</span></div>
+                <div class="body"><b>Allegra 120mg Tablet</b><div class="comp">Fexofenadine 120 mg · 10 tablets</div><div class="price"><strong>&#8377;234.15</strong><span>&#8377;23.42 per tablet</span></div></div>
+                <div class="foot"><span>3 cheaper brands</span><em>Compare</em></div>
+            </a>
+            <a class="deal" href="/medicine/109535">
+                <div class="photo"><img src="{{ img }}rhqxp1hutcnkcdjbeapd.jpg" alt="Pan 40 pack" loading="lazy"><span class="pf-save">up to 78% less</span><span class="pf-rx">Rx</span></div>
+                <div class="body"><b>Pan 40 Tablet</b><div class="comp">Pantoprazole 40 mg · 15 tablets</div><div class="price"><strong>&#8377;146.53</strong><span>&#8377;9.77 per tablet</span></div></div>
+                <div class="foot"><span>1 cheaper brand</span><em>Compare</em></div>
+            </a>
+            <a class="deal" href="/medicine/88719">
+                <div class="photo"><img src="{{ img }}pharmacy-production-rxs%2F1739773530_tel0017_2.png" alt="Telma 40 pack" loading="lazy"><span class="pf-save">up to 67% less</span><span class="pf-rx">Rx</span></div>
+                <div class="body"><b>Telma 40 Tablet</b><div class="comp">Telmisartan 40 mg · 15 tablets</div><div class="price"><strong>&#8377;83.44</strong><span>&#8377;5.56 per tablet</span></div></div>
+                <div class="foot"><span>3 cheaper brands</span><em>Compare</em></div>
+            </a>
+            <a class="deal" href="/medicine/7087">
+                <div class="photo"><img src="{{ img }}ko6rsu9xwrdb7hrmmszr.jpg" alt="Dolo 650 pack" loading="lazy"><span class="pf-save">up to 48% less</span></div>
+                <div class="body"><b>Dolo 650 Tablet</b><div class="comp">Paracetamol 650 mg · 15 tablets</div><div class="price"><strong>&#8377;25.18</strong><span>&#8377;1.68 per tablet</span></div></div>
+                <div class="foot"><span>3 cheaper brands</span><em>Compare</em></div>
+            </a>
         </div>
-    </div>
-</section>
+        <p class="deal-note">Figures as recorded on 16 Nov 2026. The medicine page always shows the current comparison.</p>
+    </section>
 
-<section class="section faq-shell">
-    <div class="section-heading">
-        <span class="eyebrow">FAQ</span>
-        <h2>Frequently asked questions</h2>
-    </div>
-    <div class="faq-list" data-faq>
-        <article class="open"><button type="button" aria-expanded="true" aria-controls="faq-1">Is MED FINDER a replacement for a doctor?<span class="icon icon-minus"></span></button><p id="faq-1">No. It provides information and guidance but does not replace professional medical advice.</p></article>
-        <article><button type="button" aria-expanded="false" aria-controls="faq-2">How accurate is prescription scanning?<span class="icon icon-plus"></span></button><p id="faq-2">Accuracy depends on the existing OCR backend and image quality. Clear, well-lit images work best.</p></article>
-        <article><button type="button" aria-expanded="false" aria-controls="faq-3">Are prices real time?<span class="icon icon-plus"></span></button><p id="faq-3">Prices are read from your existing SQLite medicine database.</p></article>
-        <article><button type="button" aria-expanded="false" aria-controls="faq-4">Do you sell medicines directly?<span class="icon icon-plus"></span></button><p id="faq-4">No. MED FINDER is a search, comparison, and guidance platform.</p></article>
-    </div>
-</section>
+    <section class="home-sec" aria-labelledby="scanTitle">
+        <div class="scan-band">
+            <div class="rx-sheet" aria-hidden="true">
+                <div class="hdr"><b>Clinic letterhead</b><span>General physician<br>Sample only</span></div>
+                <div class="rx">Rx</div>
+                <div class="line hit"><span>Tab. Dolo 650 &mdash; 1 tab SOS</span><span class="rx-tag">3 cheaper</span></div>
+                <div class="line hit"><span>Tab. Pan 40 &mdash; 1 tab before breakfast</span><span class="rx-tag">1 cheaper</span></div>
+                <div class="line"><span>Tab. Augmentin 625 Duo &mdash; 1 tab BD</span><span class="rx-tag wait">checking</span></div>
+                <div class="sig">Sample prescription</div>
+            </div>
+            <div>
+                <h2 id="scanTitle">Got a prescription? Scan it.</h2>
+                <p>Upload a clear photo or PDF. We read the printed names and strengths, you confirm each one, then compare them all at once. The file is deleted right after reading.</p>
+                <ul>
+                    <li><span class="icon icon-check" aria-hidden="true"></span>Works best with printed prescriptions</li>
+                    <li><span class="icon icon-check" aria-hidden="true"></span>You approve every match before anything is compared</li>
+                    <li><span class="icon icon-check" aria-hidden="true"></span>Wrong reading? Pick the right medicine from suggestions</li>
+                </ul>
+                <a class="pf-btn marigold" href="/scanner"><span class="icon icon-upload" aria-hidden="true"></span>Upload a prescription</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-sec" aria-labelledby="condTitle">
+        <div class="sec-head">
+            <div><h2 id="condTitle">Browse by condition</h2><p>Plain-language notes on symptoms, when to see a doctor, and related medicines in the catalog.</p></div>
+            <a href="/disease">All conditions <span class="icon icon-chevron-right" aria-hidden="true"></span></a>
+        </div>
+        <div class="cond-grid">
+            {% for icon, name, sub, q in [
+                ("thermometer", "Fever", "Viral fever, flu", "fever"),
+                ("wind", "Cold and cough", "Common cold, sore throat", "common cold"),
+                ("flame", "Acidity", "Heartburn, gastritis", "acidity"),
+                ("droplet", "Diabetes", "Type 2 diabetes", "diabetes"),
+                ("heart", "Blood pressure", "Hypertension", "hypertension"),
+                ("flower", "Allergy", "Allergic rhinitis, hives", "allergy"),
+                ("zap", "Pain", "Headache, back pain", "headache"),
+                ("bug", "Infections", "Urinary and skin infections", "urinary tract infection")
+            ] %}
+            <a class="cond" href="/disease?q={{ q | urlencode }}"><span class="icon icon-{{ icon }}" aria-hidden="true"></span><span><b>{{ name }}</b><small>{{ sub }}</small></span></a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="home-sec" id="jan-aushadhi" aria-labelledby="jaTitle">
+        <div class="ja-band">
+            <div class="left">
+                <h2 id="jaTitle">Jan Aushadhi prices, side by side</h2>
+                <p>Pradhan Mantri Bhartiya Janaushadhi Pariyojana sells generic medicines at government list prices. Where the list has the same composition, we show it next to your brand. These are list prices, so the saving is marked as an estimate.</p>
+                <a class="pf-btn" href="/search?q=Dolo%20650"><span class="icon icon-landmark" aria-hidden="true"></span>See it on a medicine</a>
+            </div>
+            <div class="right">
+                <div class="ja-row head"><span>Your brand</span><span>Brand / tab</span><span>Generic / tab</span><span></span></div>
+                <div class="ja-row"><b>Dolo 650</b><span>&#8377;1.68</span><span>&#8377;1.03</span><span class="pf-est">Est. 39% less</span></div>
+                <div class="ja-row"><b>Pan 40</b><span>&#8377;9.77</span><span>&#8377;1.25</span><span class="pf-est">Est. 87% less</span></div>
+                <div class="ja-row"><b>Telma 40</b><span>&#8377;5.56</span><span>&#8377;1.24</span><span class="pf-est">Est. 78% less</span></div>
+                <p class="fine">Jan Aushadhi list prices dated 16 Nov 2026. Availability varies by Kendra.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-sec" id="questions" aria-labelledby="faqTitle">
+        <div class="sec-head"><div><h2 id="faqTitle">Common questions</h2></div></div>
+        <div class="home-faq" data-faq>
+            <article class="open"><button type="button" aria-expanded="true" aria-controls="faq-1">Can I switch to a cheaper brand on my own?<span class="icon icon-minus"></span></button><p id="faq-1">No. Same recorded composition is a starting point for a conversation with your doctor or pharmacist, not a substitution decision.</p></article>
+            <article><button type="button" aria-expanded="false" aria-controls="faq-2">Why do some prices say &ldquo;catalog price&rdquo;?<span class="icon icon-plus"></span></button><p id="faq-2">When a price has not been checked in the last 30 days we still show it, but we don&rsquo;t claim a saving from it.</p></article>
+            <article><button type="button" aria-expanded="false" aria-controls="faq-3">Why are some medicines not compared?<span class="icon icon-plus"></span></button><p id="faq-3">Medicines such as warfarin, thyroid tablets, lithium, inhalers, injections and extended-release products need a doctor&rsquo;s judgement, so we don&rsquo;t list alternatives for them.</p></article>
+            <article><button type="button" aria-expanded="false" aria-controls="faq-4">Do you sell medicines?<span class="icon icon-plus"></span></button><p id="faq-4">No. Med Finder compares listed prices. Buy from a licensed pharmacy.</p></article>
+        </div>
+    </section>
+</div>
 {% endblock %}

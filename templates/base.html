@@ -3,37 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Search medicines, compare prices, scan prescriptions, and explore healthcare guidance with MED FINDER.">
-    <title>{% block title %}MED FINDER - Find Medicines Smarter with AI{% endblock %}</title>
+    <meta name="description" content="Search medicines, compare prices, scan prescriptions, and explore healthcare guidance with Med Finder.">
+    <title>{% block title %}Med Finder - Compare medicine prices by composition{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261129-17') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261130-1') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css', v='20261130-1') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
     <a class="skip-link" href="#main">Skip to main content</a>
-    <header class="site-header glass">
-        <div class="nav-wrap">
-            <a class="brand" href="/" aria-label="MED FINDER home">
-                <span class="brand-mark"><span class="icon icon-pill"></span></span>
-                <span>
-                    <strong>MED FINDER</strong>
-                    <small>AI Medicine Search</small>
-                </span>
-            </a>
-
+    <div class="util-bar">
+        <div class="wrap">
+            <span>Prices from <b>PharmEasy listings</b> and the <b>Jan Aushadhi</b> government list, each shown with the date it was checked.</span>
+            <span>We compare prices. We don&rsquo;t sell medicines.</span>
+        </div>
+    </div>
+    <header class="site-header pf-header">
+        <div class="wrap">
+            <div class="head-row">
+                <a class="pf-logo" href="/" aria-label="Med Finder home"><span class="pf-cross" aria-hidden="true"></span>Med Finder</a>
+                <form class="head-search" data-global-search role="search">
+                    <span class="icon icon-search" aria-hidden="true"></span>
+                    <input type="search" name="q" placeholder="Search by brand or salt, e.g. Dolo 650" aria-label="Search medicines" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="headSuggestions">
+                    <div class="search-suggest" id="headSuggestions" role="listbox" aria-label="Medicines with a working price comparison" hidden></div>
+                    <button class="pf-btn small" type="submit">Search</button>
+                </form>
+                <a class="head-upload" href="/scanner"><span class="icon icon-upload" aria-hidden="true"></span>Upload prescription</a>
+                <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav" data-nav-toggle>
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
             <nav class="main-nav" id="mainNav" aria-label="Main navigation">
-                <a href="/" data-nav="/">Home</a>
-                <a href="/search" data-nav="/search">Search</a>
-                <a href="/scanner" data-nav="/scanner">Scanner</a>
-                <a href="/disease" data-nav="/disease">Disease</a>
-                <a href="/assistant" data-nav="/assistant">AI Assistant</a>
+                <a href="/" data-nav="/"><span class="icon icon-pill" aria-hidden="true"></span>Home</a>
+                <a href="/search" data-nav="/search"><span class="icon icon-search" aria-hidden="true"></span>Medicines</a>
+                <a href="/scanner" data-nav="/scanner"><span class="icon icon-scan" aria-hidden="true"></span>Scan prescription</a>
+                <a href="/disease" data-nav="/disease"><span class="icon icon-book" aria-hidden="true"></span>Conditions</a>
+                <a href="/assistant" data-nav="/assistant"><span class="icon icon-message" aria-hidden="true"></span>Ask about a medicine</a>
             </nav>
-
-            <a class="nav-cta" href="/search"><span class="icon icon-search"></span> Search Medicines</a>
-            <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle>
-                <span></span><span></span><span></span>
-            </button>
         </div>
     </header>
 
@@ -41,44 +48,42 @@
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="site-footer">
-        <div class="footer-grid">
-            <section>
-                <a class="brand footer-brand" href="/">
-                    <span class="brand-mark"><span class="icon icon-pill"></span></span>
-                    <span><strong>MED FINDER</strong></span>
-                </a>
-                <p>Find medicines smarter with AI. Search, compare, and understand your medications instantly.</p>
-            </section>
-            <section>
-                <h2>Product</h2>
-                <a href="/search">Search Medicines</a>
-                <a href="/scanner">Prescription Scanner</a>
-                <a href="/disease">Disease Guidance</a>
-                <a href="/assistant">AI Assistant</a>
-            </section>
-            <section>
-                <h2>Resources</h2>
-                <a href="/">About</a>
-                <a href="/">How it works</a>
-                <a href="/">FAQ</a>
-                <a href="/">Contact</a>
-            </section>
-            <section>
-                <h2>Legal</h2>
-                <a href="/">Privacy Policy</a>
-                <a href="/">Terms of Service</a>
-                <a href="/">Medical Disclaimer</a>
-                <a href="/">Cookie Policy</a>
-            </section>
-        </div>
-        <div class="footer-bottom">
-            <span>Copyright 2026 MED FINDER. All rights reserved.</span>
-            <span>Not a substitute for professional medical advice.</span>
+    <footer class="site-footer pf-footer">
+        <div class="wrap">
+            <div class="foot-grid">
+                <section>
+                    <a class="pf-logo" href="/"><span class="pf-cross" aria-hidden="true"></span>Med Finder</a>
+                    <p>Find brands with the same recorded ingredients and strength as your medicine, compared per tablet with dated prices. Information only, not medical advice: ask your doctor or pharmacist before switching.</p>
+                </section>
+                <section>
+                    <h2>Find</h2>
+                    <a href="/search">Search medicines</a>
+                    <a href="/scanner">Scan a prescription</a>
+                    <a href="/disease">Conditions guide</a>
+                    <a href="/assistant">Ask about a medicine</a>
+                </section>
+                <section>
+                    <h2>How it works</h2>
+                    <a href="/#how-it-works">How we match medicines</a>
+                    <a href="/#jan-aushadhi">Jan Aushadhi prices</a>
+                    <a href="/#questions">Verified and estimated savings</a>
+                    <a href="/#questions">Medicines we don&rsquo;t compare</a>
+                </section>
+                <section>
+                    <h2>Price sources</h2>
+                    <a href="https://pharmeasy.in" rel="noopener" target="_blank">PharmEasy listings</a>
+                    <a href="https://janaushadhi.gov.in" rel="noopener" target="_blank">Jan Aushadhi (PMBJP)</a>
+                    <a href="https://medlineplus.gov" rel="noopener" target="_blank">MedlinePlus health topics</a>
+                </section>
+            </div>
+            <div class="foot-bottom">
+                <span>&copy; 2026 Med Finder. Not a pharmacy and not a substitute for medical advice.</span>
+                <span>Product photos are shown as listed by their source.</span>
+            </div>
         </div>
     </footer>
 
-    <script src="{{ url_for('static', filename='js/app.js', v='20261129-17') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js', v='20261130-1') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>
