@@ -129,6 +129,23 @@ class ExplainTests(unittest.TestCase):
         self.assertIsNone(result["ai"])
         self.assertIn("not available", result["offline_message"])
 
+    def test_slow_model_moves_on_to_the_next(self):
+        import requests
+
+        calls = []
+
+        def post(url, **kw):
+            calls.append((url, kw["timeout"]))
+            if len(calls) == 1:
+                raise requests.Timeout()
+            return gemini_response(GOOD_AI)
+
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), mock.patch("requests.post", side_effect=post):
+            result = report_explainer.explain(REPORT)
+        self.assertEqual(result["ai_status"], "ok")
+        self.assertEqual(len(calls), 2)
+        self.assertLessEqual(calls[0][1], report_explainer.PER_CALL_SECONDS)
+
     def test_unreadable_image_without_ai_or_ocr_asks_to_paste(self):
         from PIL import Image
 

@@ -25,11 +25,14 @@ import time
 from backend import ocr_service, scan_guide
 
 AI_FLAG = "MEDFINDER_AI_REPORTS"
-AI_TIMEOUT_SECONDS = 25.0
+AI_TIMEOUT_SECONDS = 35.0
+# One slow model must not use up the whole wait: each call gets at most this long,
+# so the next (lighter) model still gets a turn.
+PER_CALL_SECONDS = 15.0
 MAX_REPORT_CHARS = 6000
 MIN_REPORT_CHARS = 20
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-REPORT_MODELS = ("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash")
+REPORT_MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash")
 AI_LABEL = "Written by Gemini AI from the text of your report. It may contain mistakes."
 
 PROMPT = """You help people in India understand the words in their own written medical imaging report (MRI, CT, X-ray or ultrasound). You are not their doctor.
@@ -84,7 +87,8 @@ def _post(parts, deadline):
                 raise TimeoutError("Gemini took too long (" + "; ".join(failures or ["no answer"]) + ")")
             try:
                 response = requests.post(ocr_service.GEMINI_URL.format(model=model),
-                                         headers={"x-goog-api-key": key}, json=payload, timeout=remaining)
+                                         headers={"x-goog-api-key": key}, json=payload,
+                                         timeout=min(remaining, PER_CALL_SECONDS))
             except requests.RequestException as error:
                 failures.append(f"{model}: {type(error).__name__}")
                 continue
