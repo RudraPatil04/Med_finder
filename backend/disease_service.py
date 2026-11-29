@@ -411,7 +411,7 @@ def find_guides(query, limit=8):
     saved = search_topics(query, limit=limit + 1)
 
     ranked = [({0: 0, 1: 0, 2: 2}.get(t, 4), "c", d) for t, _i, d in curated]
-    ranked += [((1 if t <= 1 else 3), "m", topic) for t, topic in saved]
+    ranked += [((-1 if t < 0 else 1 if t <= 1 else 3), "m", topic) for t, topic in saved]
     ranked.sort(key=lambda r: r[0])        # stable: keeps each list's own order inside a rank
 
     if not ranked:

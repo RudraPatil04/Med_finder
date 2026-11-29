@@ -1246,7 +1246,7 @@
             // Strong curated matches (name or keyword) are answered here; anything weaker asks the
             // server, which may hold a saved MedlinePlus topic with that exact title.
             const local = matchingDiseases(query);
-            if (local.length && matchTier(local[0], query) <= 1) {
+            if (local.length && matchTier(local[0], query) <= 1 && !/(pain|ache|aches|problem|trouble)/.test(query) && query !== "weakness") {
                 showDisease(local[0]);
                 renderDiseaseList(local, query);
                 announce("Showing guidance for " + local[0].name + ".");

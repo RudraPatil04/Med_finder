@@ -11,6 +11,8 @@ import re
 import threading
 from pathlib import Path
 
+from backend.symptom_phrases import phrase_titles
+
 DATA_FILE = Path(__file__).resolve().parent / "data" / "medlineplus_conditions.json"
 
 EMERGENCY = ("This is general information, not a diagnosis. See a doctor about symptoms that "
@@ -77,11 +79,24 @@ def _tier(labels, q, q_words):
 
 
 def search_topics(query, limit=10):
-    """MedlinePlus topics matching the query, best first: [(tier, topic)]."""
+    """MedlinePlus topics matching the query, best first: [(tier, topic)].
+
+    Everyday phrases ("heart pain", "tooth pain") are mapped first, with tier -1.
+    """
     q = _norm(query)
     if not q:
         return []
     state = _load()
+    by_title = {t["name"].lower(): t for t in state["topics"]}
+    mapped = [by_title[t.lower()] for t in phrase_titles(query) if t.lower() in by_title]
+    if mapped:
+        rest = [(tier, topic) for tier, topic in _search_titles(q, state, limit + len(mapped))
+                if topic not in mapped]
+        return ([(-1, topic) for topic in mapped] + rest)[:limit]
+    return _search_titles(q, state, limit)
+
+
+def _search_titles(q, state, limit):
     q_words = set(q.split())
     scored = []
     for index, labels in enumerate(state["names"]):
