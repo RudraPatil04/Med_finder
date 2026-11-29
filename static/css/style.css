@@ -3268,3 +3268,22 @@ button,
     padding: 1px 8px;
     text-decoration: none;
 }
+
+/* Keep the search box, and its suggestion list, above the guide cards below it. Without this the
+   small icons inside those cards paint over the open list and stay put while it scrolls. */
+.disease-search {
+    position: relative;
+    z-index: 40;
+    isolation: isolate;
+}
+
+.disease-suggest {
+    isolation: isolate;
+}
+
+.disease-layout,
+.disease-detail,
+.disease-list {
+    position: relative;
+    z-index: 0;
+}

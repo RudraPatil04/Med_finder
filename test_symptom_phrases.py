@@ -70,3 +70,12 @@ class RelatedSuggestionTests(unittest.TestCase):
         from pathlib import Path
         html = (Path(__file__).parent / "templates" / "disease_guidance.html").read_text(encoding="utf-8")
         self.assertIn('id="diseaseSuggest"', html)
+
+
+class SuggestionStackingTests(unittest.TestCase):
+    def test_search_box_is_stacked_above_the_guide_cards(self):
+        from pathlib import Path
+        css = (Path(__file__).parent / "static" / "css" / "style.css").read_text(encoding="utf-8")
+        tail = css[css.rindex("Keep the search box"):]
+        self.assertIn("z-index: 40", tail)
+        self.assertIn("isolation: isolate", tail)
