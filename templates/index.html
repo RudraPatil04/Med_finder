@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Med Finder - Same medicine, smaller bill{% endblock %}
+{% block title %}Med Finder - Find medicines and compare prices{% endblock %}
 {% block body_class %}home-page{% endblock %}
 
 {% set img = "https://onemg.gumlet.io/a_ignore,w_380,h_380,c_fit,q_auto,f_auto/" %}
@@ -8,47 +8,33 @@
 {% block content %}
 <div class="wrap">
     <section class="home-hero" aria-labelledby="homeTitle">
-        <div class="hero-box">
+        <div class="hero-box home-welcome">
             <div>
-                <span class="kicker"><span class="icon icon-check" aria-hidden="true"></span>Matched by ingredients and strength, never by name</span>
-                <h1 id="homeTitle">Same medicine.<br>Smaller bill.</h1>
-                <p class="lead">Search the brand on your strip. We show brands with the same recorded composition, priced per tablet, with the date each price was checked.</p>
+                <h1 id="homeTitle">Find your medicine and compare prices</h1>
+                <p class="lead">Search by brand or salt name. See the price per tablet and other brands with the same ingredients and strength.</p>
 
                 <form class="big-search" data-global-search role="search">
                     <span class="icon icon-search" aria-hidden="true"></span>
-                    <input type="search" name="q" placeholder="e.g. Dolo 650, Pan 40, Allegra 120" aria-label="Search medicines" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroSuggestions">
+                    <input type="search" name="q" placeholder="Search medicines, e.g. Dolo 650, Pan 40" aria-label="Search medicines" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroSuggestions">
                     <div class="search-suggest" id="heroSuggestions" role="listbox" aria-label="Medicines with a working price comparison" hidden></div>
-                    <button class="pf-btn" type="submit">Find cheaper</button>
+                    <button class="pf-btn" type="submit">Search</button>
                 </form>
 
                 <div class="try-row">
+                    <span class="try-label">Popular searches:</span>
                     <a class="chip" href="/search?q=Dolo%20650">Dolo 650</a>
                     <a class="chip" href="/search?q=Pan%2040">Pan 40</a>
                     <a class="chip" href="/search?q=Allegra%20120">Allegra 120</a>
                     <a class="chip" href="/search?q=Telma%2040">Telma 40</a>
-                    <a class="scan-link" href="/scanner"><span class="icon icon-upload" aria-hidden="true"></span>or upload a prescription</a>
                 </div>
             </div>
 
-            <div class="hero-stage" aria-label="Example comparison from the catalog">
-                <a class="pack-card" href="/medicine/7087">
-                    <div class="pack-img"><img src="{{ img }}ko6rsu9xwrdb7hrmmszr.jpg" alt="Dolo 650 pack" loading="eager"></div>
-                    <b>Dolo 650</b>
-                    <small>Paracetamol 650 mg · 15 tablets</small>
-                    <div class="per"><strong>Rs. 1.68</strong><span>per tablet</span></div>
-                </a>
-                <a class="pack-card better" href="/search?q=Reximol%20650">
-                    <div class="pack-img no-photo"><div class="carton-tile"><b>Reximol 650</b><small>Paracetamol 650 mg</small></div></div>
-                    <b>Reximol 650</b>
-                    <small>Paracetamol 650 mg · 10 tablets</small>
-                    <div class="per"><strong>Rs. 0.87</strong><span>per tablet</span></div>
-                </a>
-                <div class="verdict">
-                    <div class="big">48%<br>less</div>
-                    <p>Same recorded ingredients and strength.<br>Both prices checked 16 Nov 2026.</p>
-                    <div class="total">15 tablets: Rs. 13.05<br><s>Rs. 25.18</s></div>
-                </div>
-            </div>
+            <nav class="quick-actions" aria-label="What would you like to do?">
+                <a class="qa" href="/search"><span class="icon icon-search" aria-hidden="true"></span><b>Search medicines</b><small>Prices and same-composition brands</small></a>
+                <a class="qa marigold" href="/scanner"><span class="icon icon-upload" aria-hidden="true"></span><b>Upload prescription</b><small>Read and check every medicine</small></a>
+                <a class="qa blue" href="/disease"><span class="icon icon-book" aria-hidden="true"></span><b>Health conditions</b><small>Symptoms and when to see a doctor</small></a>
+                <a class="qa rose" href="/assistant"><span class="icon icon-message" aria-hidden="true"></span><b>Ask about a medicine</b><small>What it contains, cheaper options</small></a>
+            </nav>
         </div>
 
         <div class="trust-strip">
@@ -56,6 +42,27 @@
             <div><span class="icon icon-flask" aria-hidden="true"></span><span><b>4-point match</b><span class="sub">ingredients, strength, form and release</span></span></div>
             <div><span class="icon icon-calendar" aria-hidden="true"></span><span><b>Dated prices</b><span class="sub">a saving is shown only when both prices are recent</span></span></div>
             <div><span class="icon icon-landmark" aria-hidden="true"></span><span><b>Jan Aushadhi</b><span class="sub">government generic list prices alongside</span></span></div>
+        </div>
+    </section>
+
+    <section class="home-sec" aria-labelledby="condTitle">
+        <div class="sec-head">
+            <div><h2 id="condTitle">Browse by condition</h2><p>Plain-language notes on symptoms, when to see a doctor, and related medicines in the catalog.</p></div>
+            <a href="/disease">All conditions <span class="icon icon-chevron-right" aria-hidden="true"></span></a>
+        </div>
+        <div class="cond-grid">
+            {% for icon, name, sub, q in [
+                ("thermometer", "Fever", "Viral fever, flu", "fever"),
+                ("wind", "Cold and cough", "Common cold, sore throat", "common cold"),
+                ("flame", "Acidity", "Heartburn, gastritis", "acidity"),
+                ("droplet", "Diabetes", "Type 2 diabetes", "diabetes"),
+                ("heart", "Blood pressure", "Hypertension", "hypertension"),
+                ("flower", "Allergy", "Allergic rhinitis, hives", "allergy"),
+                ("zap", "Pain", "Headache, back pain", "headache"),
+                ("bug", "Infections", "Urinary and skin infections", "urinary tract infection")
+            ] %}
+            <a class="cond" href="/disease?q={{ q | urlencode }}"><span class="icon icon-{{ icon }}" aria-hidden="true"></span><span><b>{{ name }}</b><small>{{ sub }}</small></span></a>
+            {% endfor %}
         </div>
     </section>
 
@@ -133,27 +140,6 @@
                 </ul>
                 <a class="pf-btn marigold" href="/scanner"><span class="icon icon-upload" aria-hidden="true"></span>Upload a prescription</a>
             </div>
-        </div>
-    </section>
-
-    <section class="home-sec" aria-labelledby="condTitle">
-        <div class="sec-head">
-            <div><h2 id="condTitle">Browse by condition</h2><p>Plain-language notes on symptoms, when to see a doctor, and related medicines in the catalog.</p></div>
-            <a href="/disease">All conditions <span class="icon icon-chevron-right" aria-hidden="true"></span></a>
-        </div>
-        <div class="cond-grid">
-            {% for icon, name, sub, q in [
-                ("thermometer", "Fever", "Viral fever, flu", "fever"),
-                ("wind", "Cold and cough", "Common cold, sore throat", "common cold"),
-                ("flame", "Acidity", "Heartburn, gastritis", "acidity"),
-                ("droplet", "Diabetes", "Type 2 diabetes", "diabetes"),
-                ("heart", "Blood pressure", "Hypertension", "hypertension"),
-                ("flower", "Allergy", "Allergic rhinitis, hives", "allergy"),
-                ("zap", "Pain", "Headache, back pain", "headache"),
-                ("bug", "Infections", "Urinary and skin infections", "urinary tract infection")
-            ] %}
-            <a class="cond" href="/disease?q={{ q | urlencode }}"><span class="icon icon-{{ icon }}" aria-hidden="true"></span><span><b>{{ name }}</b><small>{{ sub }}</small></span></a>
-            {% endfor %}
         </div>
     </section>
 

@@ -961,3 +961,21 @@ h1, h2, h3, h4 {
     .disease-list { max-height: 320px; overflow-y: auto; }
 }
 .detail-price-panel .price-missing + .mrp { color: var(--muted); font-weight: 400; }
+
+/* Home: a plain welcome with search and quick actions (no comparison hero) */
+.hero-box.home-welcome { grid-template-columns: minmax(0, 1fr) 520px; align-items: center; padding: 48px 48px 48px 56px; }
+.home-welcome h1 { font-size: clamp(34px, 3.6vw, 48px); line-height: 1.08; }
+.home-welcome .lead { font-size: 18px; margin-bottom: 24px; }
+.try-label { color: var(--muted); font-size: 14px; }
+.quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.qa { display: flex; flex-direction: column; gap: 4px; min-height: 150px; padding: 20px; border: 1.5px solid transparent; border-radius: 20px; background: #fff; }
+.qa:hover { border-color: var(--teal); }
+.qa > .icon { display: inline-grid; width: 46px; height: 46px; border-radius: 14px; background: var(--sage); color: var(--teal); font-size: 21px; margin-bottom: 0; }
+.qa.marigold > .icon { background: var(--mari-bg); color: var(--amber-2); }
+.qa.blue > .icon { background: #E7EEF9; color: #2E5AAC; }
+.qa.rose > .icon { background: #F6E7EA; color: #A3243B; }
+.qa b { margin-top: 14px; font-family: var(--font-display); font-size: 18px; }
+.qa small { color: var(--muted); font-size: 13.5px; line-height: 1.35; }
+.home-hero + .home-sec { padding-top: 56px; }
+@media (max-width: 1180px) { .hero-box.home-welcome { grid-template-columns: 1fr; padding: 36px; } }
+@media (max-width: 560px) { .hero-box.home-welcome { padding: 24px 18px; } .quick-actions { gap: 10px; } .qa { min-height: 0; padding: 16px; } }
