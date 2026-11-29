@@ -289,9 +289,13 @@ def _with_emergency(disease, query=""):
     """Add the emergency-numbers block when the guide or the searched words are urgent."""
     from backend.emergency import emergency_for
 
+    from backend.medlineplus_guides import HOSPITAL_MAP_URL
+
     block = emergency_for(disease, query)
     if block:
         disease = dict(disease, emergency_contacts=block)
+    if not disease.get("hospital_map"):
+        disease = dict(disease, hospital_map={"url": HOSPITAL_MAP_URL})
     return disease
 
 
@@ -362,9 +366,14 @@ def disease_medicines_api():
     """Related catalog products for a curated condition (?id=) or AI guide relief keys (?keys=)."""
     from backend.disease_medicines import AI_RELIEF_KEYS, related_medicines
 
+    from backend.disease_service import guide_by_id
+    from backend.emergency import emergency_for
+
     disease_id = request.args.get("id", "").strip()
     if disease_id:
-        disease = next((d for d in get_all_diseases() if d["id"] == disease_id), None)
+        disease = guide_by_id(disease_id)
+        if disease is not None and emergency_for(disease):
+            disease = dict(disease, relief=[], medicine_note=None)
         if disease is None:
             return jsonify({"success": False, "message": "Unknown condition."}), 404
     else:

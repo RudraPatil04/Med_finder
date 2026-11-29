@@ -22,6 +22,34 @@ EMERGENCY = ("This is general information, not a diagnosis. See a doctor about s
 MEDICINE_NOTE = ("MED FINDER lists catalog products only for a few common symptoms. For this "
                  "condition, ask a doctor or pharmacist which treatment suits you.")
 
+HOSPITAL_MAP_URL = "https://www.google.com/maps/search/hospital+near+me"
+
+# Saved topics where common over-the-counter symptom relief makes sense. The keys are the same
+# catalog lookups the 30 curated guides use (disease_medicines.RELIEF_PRODUCTS), so the same
+# rules apply: exact ingredient set, a recorded price, never a restricted class, no dose shown.
+# Anything that needs a doctor's assessment is left out on purpose.
+SAVED_RELIEF = {
+    "Headache": ["paracetamol", "ibuprofen"],
+    "Migraine": ["paracetamol", "ibuprofen"],
+    "Fever": ["paracetamol", "ors"],
+    "Common Cold": ["cold_combo", "paracetamol", "cetirizine", "levocetirizine"],
+    "Flu": ["paracetamol", "ors"],
+    "Sore Throat": ["paracetamol"],
+    "Allergy": ["cetirizine", "levocetirizine", "loratadine", "fexofenadine"],
+    "Hay Fever": ["cetirizine", "levocetirizine", "loratadine", "fexofenadine"],
+    "Itching": ["cetirizine", "levocetirizine"],
+    "Heartburn": ["famotidine", "pantoprazole", "omeprazole"],
+    "Indigestion": ["famotidine", "pantoprazole", "omeprazole"],
+    "Nausea and Vomiting": ["ors"],
+    "Dehydration": ["ors"],
+    "Back Pain": ["diclofenac_gel", "paracetamol"],
+    "Pain": ["paracetamol"],
+    "Period Pain": ["paracetamol"],
+    "Arthritis": ["diclofenac_gel"],
+    "Athlete's Foot": ["clotrimazole_topical"],
+    "Fungal Infections": ["clotrimazole_topical"],
+}
+
 _lock = threading.Lock()
 _state = {}
 
@@ -151,6 +179,10 @@ def guide(topic):
     """A Disease-page guide for one saved topic."""
     src = source_info()
     groups = topic.get("groups") or []
+    relief = list(SAVED_RELIEF.get(topic["name"], []))
+    credit = topic.get("credit")
+    if topic.get("emergency_number_adapted"):
+        credit = ((credit + " ") if credit else "") + "Emergency number changed from 911 to India's 112."
     return {
         "id": topic["id"],
         "name": topic["name"],
@@ -163,13 +195,16 @@ def guide(topic):
         "also_called": list(topic.get("also_called") or [])[:6],
         "groups": groups,
         "sections": topic.get("sections") or [],
-        "relief": [],
-        "medicine_note": MEDICINE_NOTE,
+        "relief": relief,
+        "medicine_note": None if relief else MEDICINE_NOTE,
+        "prevention": topic.get("prevention") or [],
+        "see_doctor": topic.get("see_doctor") or [],
+        "hospital_map": {"url": HOSPITAL_MAP_URL},
         "source": {
             "name": src["name"],
             "url": topic.get("url"),
             "edition": src["edition"],
-            "credit": topic.get("credit"),
+            "credit": credit,
         },
     }
 
@@ -179,10 +214,15 @@ def guide_by_id(topic_id):
     return guide(topic) if topic else None
 
 
-def topic_url_for(names):
-    """MedlinePlus page for the first of these names that is a saved title or synonym, or None."""
+def topic_for(names):
+    """The saved topic for the first of these names that is a saved title or synonym, or None."""
     for name in names:
         for tier, topic in search_topics(name, limit=1):
-            if tier <= 1:
-                return topic.get("url"), topic["name"]
+            if 0 <= tier <= 1:
+                return topic
     return None
+
+
+def topic_url_for(names):
+    topic = topic_for(names)
+    return (topic.get("url"), topic["name"]) if topic else None

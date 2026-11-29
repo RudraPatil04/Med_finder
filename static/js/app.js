@@ -1401,7 +1401,7 @@
             const hasRelief = Array.isArray(d.relief) && d.relief.length > 0;
             const sections = Array.isArray(d.sections) ? d.sections : [];
             detail.innerHTML =
-                emergencyBanner(d.emergency_contacts) +
+                emergencyBanner(d.emergency_contacts, d.hospital_map) +
                 '<article class="disease-hero">' +
                 '<div class="badge-row"><span class="badge">' + escapeHtml(d.category || "Guidance") + '</span><span class="badge secondary">' + escapeHtml(d.severity || "Info") + '</span></div>' +
                 '<h2>' + escapeHtml(d.name || "Disease Guidance") + '</h2>' +
@@ -1411,6 +1411,7 @@
                     ? '<p class="subline also-called">Also called: ' + escapeHtml(d.also_called.join(", ")) + '</p>' : '') +
                 sourceLine(d) +
                 '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>When to get urgent help</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
+                (d.emergency_contacts ? '' : hospitalButton(d.hospital_map)) +
                 '</article>' +
                 (sections.length ? topicSections(sections) :
                     '<div class="disease-panels">' +
@@ -1419,6 +1420,8 @@
                     panel("Lifestyle", "stethoscope", d.lifestyle) +
                     panel("Diet", "plus", d.diet) +
                     '</div>') +
+                sourcedPanel("When to see a doctor", "shield", d.see_doctor, "see-doctor") +
+                sourcedPanel("Prevention", "heart", d.prevention, "prevention") +
                 otherMatches(matches) +
                 '<section class="info-panel related-medicines" id="relatedMedicines">' +
                 relatedHeading() +
@@ -1428,7 +1431,30 @@
         }
 
         // Red call-now banner with tap-to-call numbers, shown for urgent conditions and searches.
-        function emergencyBanner(info) {
+        function hospitalButton(map) {
+            if (!map || !/^https:\/\//.test(map.url || "")) return '';
+            return '<div class="hospital-action"><a class="btn btn-outline" href="' + escapeHtml(map.url) +
+                '" target="_blank" rel="noopener noreferrer"><span class="icon icon-map"></span> Find a hospital near me</a>' +
+                '<small>Opens Google Maps. Call ahead to check availability.</small></div>';
+        }
+
+        // "When to see a doctor" and "Prevention": only text saved from the source, omitted when there is none.
+        function sourcedPanel(title, icon, sections, cls) {
+            if (!Array.isArray(sections) || !sections.length) return '';
+            const body = sections.map(function (section) {
+                return (section.heading ? '<h4>' + escapeHtml(section.heading) + '</h4>' : '') +
+                    (section.blocks || []).map(function (block) {
+                        if (Array.isArray(block.ul)) {
+                            return '<ul>' + block.ul.map((item) => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul>';
+                        }
+                        return block.p ? '<p>' + escapeHtml(block.p) + '</p>' : '';
+                    }).join("");
+            }).join("");
+            return '<section class="info-panel sourced-panel ' + cls + '"><h3><span class="icon icon-' + icon + '"></span>' +
+                escapeHtml(title) + '</h3>' + body + '</section>';
+        }
+
+        function emergencyBanner(info, map) {
             if (!info || !Array.isArray(info.numbers) || !info.numbers.length) return '';
             return '<section class="emergency-banner" role="alert" aria-label="Emergency contacts">' +
                 '<div class="emergency-banner-head"><span class="icon icon-shield"></span><div>' +
@@ -1439,6 +1465,9 @@
                     return '<a class="emergency-call" href="tel:' + digits + '"><b>Call ' + escapeHtml(digits) + '</b><small>' +
                         escapeHtml(n.label || "") + '</small></a>';
                 }).join("") + '</div>' +
+                (map && /^https:\/\//.test(map.url || "")
+                    ? '<a class="emergency-hospital" href="' + escapeHtml(map.url) + '" target="_blank" rel="noopener noreferrer">' +
+                      '<span class="icon icon-map"></span> Find a hospital near me</a>' : '') +
                 (info.note ? '<p class="emergency-note">' + escapeHtml(info.note) + '</p>' : '') +
                 '</section>';
         }

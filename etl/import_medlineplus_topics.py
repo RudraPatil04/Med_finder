@@ -146,6 +146,69 @@ def parse_summary(markup):
     return parser.result(), parser.credit
 
 
+PREVENT_HEADING = re.compile(
+    r"\bprevent|how can i (?:lower|reduce|avoid|protect|keep)|reduce (?:your|the) risk|lower (?:your|the) risk|"
+    r"avoid (?:getting|catching|spreading)|how can .* be (?:avoided|reduced)", re.IGNORECASE)
+DOCTOR_HEADING = re.compile(
+    r"when (?:should|do|does|to|is it time)\b.*(?:see|call|get|seek|talk|contact|need|go)|"
+    r"(?:see|call|talk to) (?:a|your) (?:health care provider|doctor)|warning signs|"
+    r"when .*(?:emergency|medical help|health care provider)", re.IGNORECASE)
+DOCTOR_PARAGRAPH = re.compile(
+    r"\b(?:see|call|talk to|contact|visit|ask) (?:a |your |the )?(?:health care provider|doctor|provider)\b|"
+    r"\bget (?:medical|emergency)(?: help| care| attention)\b|\bseek (?:medical|emergency)\b|"
+    r"\bgo to (?:the|an) (?:emergency|hospital|er\b)|\bcall (?:911|112|an ambulance)\b|"
+    r"\bimmediate(?:ly)? (?:medical|emergency)", re.IGNORECASE)
+NUMBER_911 = re.compile(r"\b911\b")
+
+
+def adapt_emergency_number(text):
+    """MedlinePlus is written for the U.S.; India's national emergency number is 112."""
+    return NUMBER_911.sub("112", text)
+
+
+def _map_text(blocks, fn):
+    out = []
+    for block in blocks:
+        out.append({"p": fn(block["p"])} if "p" in block else {"ul": [fn(i) for i in block["ul"]]})
+    return out
+
+
+def split_sections(sections):
+    """
+    Pull sourced prevention and see-a-doctor text out of a topic.
+
+    Sections whose heading asks about prevention or when to get help move to their own lists.
+    Inside other sections, a whole paragraph that tells the reader to see a provider or get
+    medical help moves too (with the bullet list it introduces). Nothing is written by us.
+    """
+    main, prevention, see_doctor = [], [], []
+    for section in sections:
+        heading = section["heading"] or ""
+        if heading and PREVENT_HEADING.search(heading) and not DOCTOR_HEADING.search(heading):
+            prevention.append(section)
+            continue
+        if heading and DOCTOR_HEADING.search(heading):
+            see_doctor.append(section)
+            continue
+        keep, moved, i = [], [], 0
+        blocks = section["blocks"]
+        while i < len(blocks):
+            block = blocks[i]
+            if "p" in block and len(block["p"]) < 600 and DOCTOR_PARAGRAPH.search(block["p"]):
+                moved.append(block)
+                if block["p"].rstrip().endswith(":") and i + 1 < len(blocks) and "ul" in blocks[i + 1]:
+                    moved.append(blocks[i + 1])
+                    i += 1
+            else:
+                keep.append(block)
+            i += 1
+        if moved:
+            see_doctor.append({"heading": None, "blocks": moved})
+        if keep:
+            main.append({"heading": heading or None, "blocks": keep})
+    return main, prevention, see_doctor
+
+
 def slug(text):
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
@@ -168,6 +231,12 @@ def build(xml_path, edition):
         sections, credit = parse_summary(topic.findtext("full-summary"))
         if not sections:
             continue
+        adapted = any(NUMBER_911.search(json.dumps(sec)) for sec in sections)
+        sections, prevention, see_doctor = split_sections(sections)
+        if adapted:
+            sections, prevention, see_doctor = [
+                [{"heading": sec["heading"], "blocks": _map_text(sec["blocks"], adapt_emergency_number)}
+                 for sec in group] for group in (sections, prevention, see_doctor)]
         aliases = []
         for node in topic.findall("also-called") + topic.findall("see-reference"):
             name = " ".join((node.text or "").split())
@@ -182,6 +251,9 @@ def build(xml_path, edition):
             "also_called": aliases,
             "meta": html.unescape(topic.get("meta-desc") or "").strip(),
             "sections": sections,
+            "prevention": prevention,
+            "see_doctor": see_doctor,
+            "emergency_number_adapted": adapted,
             "credit": credit,
             "url": topic.get("url"),
         })

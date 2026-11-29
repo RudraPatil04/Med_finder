@@ -3287,3 +3287,55 @@ button,
     position: relative;
     z-index: 0;
 }
+
+/* Hospital button, sourced doctor/prevention panels */
+.hospital-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin-top: 14px;
+}
+
+.hospital-action small {
+    color: rgba(31, 41, 55, 0.65);
+    font-size: 12.5px;
+}
+
+.emergency-hospital {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px;
+    color: #fff;
+    font-weight: 800;
+    padding: 10px 16px;
+    text-decoration: none;
+}
+
+.emergency-hospital:hover,
+.emergency-hospital:focus-visible {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.sourced-panel h4 {
+    margin: 14px 0 0;
+    font-size: 14px;
+}
+
+.sourced-panel p {
+    margin: 10px 0 0;
+    color: rgba(31, 41, 55, 0.84);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.sourced-panel.see-doctor {
+    border-left: 4px solid #dc2626;
+}
+
+.sourced-panel.prevention {
+    border-left: 4px solid var(--primary);
+}

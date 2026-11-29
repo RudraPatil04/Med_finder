@@ -385,13 +385,17 @@ CURATED_SOURCE = {
 
 def with_source(disease):
     """Copy of a curated guide with its Source line (and a MedlinePlus link where one exists)."""
-    from backend.medlineplus_guides import topic_url_for
+    from backend.medlineplus_guides import HOSPITAL_MAP_URL, topic_for
 
     guide = dict(disease)
     source = dict(CURATED_SOURCE)
-    found = topic_url_for([disease["name"], *disease.get("keywords", [])[:3]])
-    if found:
-        source["more_url"], source["more_name"] = found
+    topic = topic_for([disease["name"], *disease.get("keywords", [])[:3]])
+    if topic:
+        source["more_url"], source["more_name"] = topic.get("url"), topic["name"]
+        # Sourced text only: copied from the matching saved topic, never written here.
+        guide["prevention"] = topic.get("prevention") or []
+        guide["see_doctor"] = topic.get("see_doctor") or []
+    guide["hospital_map"] = {"url": HOSPITAL_MAP_URL}
     guide["source"] = source
     return guide
 
