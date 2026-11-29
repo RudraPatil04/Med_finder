@@ -3339,3 +3339,27 @@ button,
 .sourced-panel.prevention {
     border-left: 4px solid var(--primary);
 }
+
+/* "No over-the-counter medicine" line next to the hospital button */
+.no-otc-note {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    border-left: 4px solid #dc2626;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 8px 12px;
+}
+
+.no-otc-note[hidden] {
+    display: none;
+}
+
+.no-otc-note.on-red {
+    margin-top: 12px;
+    border-left-color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+}

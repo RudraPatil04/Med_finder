@@ -134,6 +134,8 @@ if __name__ == "__main__":
     import threading
     from backend.services.search_ranking import warm_up
     threading.Thread(target=warm_up, daemon=True).start()
+    from backend.disease_service import get_all_guides_enriched
+    threading.Thread(target=get_all_guides_enriched, daemon=True).start()
 
     app.run(
         host="127.0.0.1",

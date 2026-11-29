@@ -14,8 +14,7 @@ no diagnoses. Each condition lists:
 
 import re
 
-SEE_DOCTOR = ("Treatment for this condition needs a doctor's assessment and usually a "
-              "prescription, so MED FINDER does not list medicines for it.")
+SEE_DOCTOR = "No over-the-counter medicine is suggested for this condition. Please see a doctor."
 
 
 def _c(id, name, category, severity, emergency, symptoms, causes, lifestyle, diet,
@@ -73,8 +72,9 @@ DISEASES_DB = [
        ["Steam inhalation", "Avoid smoke and dust", "Sleep with the head slightly raised", "Stop smoking"],
        ["Warm fluids", "Honey in warm water (not for babies under 1 year)", "Avoid very cold drinks if they trigger coughing"],
        keywords=["cough", "dry cough", "wet cough", "khansi", "phlegm"],
-       medicine_note="The right cough product depends on the type of cough and other conditions, "
-                     "so MED FINDER does not list one. Ask a pharmacist or doctor."),
+       relief=["ambroxol_syrup", "dextromethorphan_syrup"],
+       medicine_note="Which cough product suits you depends on the type of cough, your age and other "
+                     "conditions. Ask a pharmacist or doctor before using one."),
     _c("sore_throat", "Sore Throat (Pharyngitis)", "ENT", "Acute, usually mild",
        "Seek urgent care for difficulty breathing or swallowing saliva, drooling, or a muffled voice. "
        "See a doctor if it lasts more than a week or comes with a high fever.",
@@ -210,7 +210,7 @@ DISEASES_DB = [
         "Continue treatment for as long as advised, even after it looks better"],
        ["A balanced diet"],
        keywords=["fungal infection", "ringworm", "daad", "tinea", "jock itch", "athlete's foot"],
-       relief=["clotrimazole_topical"]),
+       relief=["clotrimazole_topical", "terbinafine_topical"]),
 
     # ---------------- Digestive ----------------
     _c("gerd", "Acidity / Acid Reflux (GERD)", "Gastroenterology", "Recurring",
@@ -224,7 +224,7 @@ DISEASES_DB = [
         "Raise the head of the bed", "Quit smoking"],
        ["Avoid spicy, fried and very fatty food", "Limit tea, coffee and fizzy drinks", "Bananas, oats, vegetables"],
        keywords=["acidity", "acid reflux", "heartburn", "gerd", "gas", "indigestion"],
-       relief=["famotidine", "pantoprazole", "omeprazole"]),
+       relief=["antacid_simethicone", "famotidine", "pantoprazole", "omeprazole"]),
     _c("gastritis", "Gastritis", "Gastroenterology", "Acute or chronic",
        "See a doctor urgently for vomiting blood, black stools, or severe stomach pain.",
        ["Burning or gnawing upper stomach pain", "Nausea", "Feeling full quickly", "Bloating"],
@@ -233,7 +233,7 @@ DISEASES_DB = [
         "Ask a doctor before regular use of pain relievers", "See a doctor if it keeps coming back"],
        ["Bland, easily digestible food", "Avoid spicy and fried food"],
        keywords=["gastritis", "stomach pain", "stomach burning", "upper abdominal pain"],
-       relief=["famotidine", "pantoprazole"]),
+       relief=["antacid_simethicone", "famotidine", "pantoprazole"]),
     _c("diarrhea", "Diarrhea (Loose Motions)", "Gastroenterology", "Acute",
        "Seek urgent care for signs of dehydration (very little urine, dizziness, dry mouth), blood in stool, "
        "high fever, or diarrhea lasting more than 2 days. Babies and elderly people need care sooner.",
@@ -243,7 +243,7 @@ DISEASES_DB = [
        ["ORS, coconut water, rice water, buttermilk", "Banana, rice, curd, toast",
         "Avoid oily and spicy food and milk until better"],
        keywords=["diarrhea", "diarrhoea", "loose motions", "loose motion", "dysentery", "dehydration"],
-       relief=["ors"]),
+       relief=["ors", "zinc_oral"]),
     _c("constipation", "Constipation", "Gastroenterology", "Acute or chronic",
        "See a doctor for blood in stool, severe stomach pain, vomiting, or a lasting change in bowel habit, "
        "especially with weight loss.",
@@ -252,6 +252,7 @@ DISEASES_DB = [
        ["Regular physical activity", "Do not ignore the urge to go", "A regular toilet routine"],
        ["Fibre-rich foods: fruits, vegetables, whole grains", "Plenty of water", "Soaked raisins or figs, papaya"],
        keywords=["constipation", "kabz", "hard stool"],
+       relief=["bisacodyl"],
        medicine_note="Diet, water and activity usually help. For a product, ask a pharmacist."),
     _c("nausea_vomiting", "Nausea and Vomiting", "Gastroenterology", "Acute",
        "Seek urgent care for vomiting blood, severe stomach pain, a stiff neck, confusion, signs of "
@@ -438,3 +439,17 @@ def guide_by_id(guide_id):
 
     curated = next((d for d in DISEASES_DB if d["id"] == guide_id), None)
     return with_source(curated) if curated else saved_by_id(guide_id)
+
+
+_enriched = []
+
+
+def get_all_guides_enriched():
+    """The curated guides with Source lines, sourced doctor/prevention text and the hospital link.
+
+    Built once (each guide looks up its matching MedlinePlus topic), then reused by the list endpoint
+    so the page can show the same cards for a curated guide as for a saved topic.
+    """
+    if not _enriched:
+        _enriched.extend(with_source(d) for d in DISEASES_DB)
+    return _enriched

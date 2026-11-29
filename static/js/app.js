@@ -1400,8 +1400,11 @@
             const ai = !!d.ai_generated;
             const hasRelief = Array.isArray(d.relief) && d.relief.length > 0;
             const sections = Array.isArray(d.sections) ? d.sections : [];
+            // Conditions with no catalog medicines get one clear line next to the hospital button.
+            const noOtc = !hasRelief;
+            const customNote = !hasRelief && d.medicine_note && d.medicine_note !== NO_OTC_NOTE;
             detail.innerHTML =
-                emergencyBanner(d.emergency_contacts, d.hospital_map) +
+                emergencyBanner(d.emergency_contacts, d.hospital_map, noOtc) +
                 '<article class="disease-hero">' +
                 '<div class="badge-row"><span class="badge">' + escapeHtml(d.category || "Guidance") + '</span><span class="badge secondary">' + escapeHtml(d.severity || "Info") + '</span></div>' +
                 '<h2>' + escapeHtml(d.name || "Disease Guidance") + '</h2>' +
@@ -1411,7 +1414,7 @@
                     ? '<p class="subline also-called">Also called: ' + escapeHtml(d.also_called.join(", ")) + '</p>' : '') +
                 sourceLine(d) +
                 '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>When to get urgent help</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
-                (d.emergency_contacts ? '' : hospitalButton(d.hospital_map)) +
+                (d.emergency_contacts ? '' : hospitalButton(d.hospital_map, noOtc)) +
                 '</article>' +
                 (sections.length ? topicSections(sections) :
                     '<div class="disease-panels">' +
@@ -1423,19 +1426,26 @@
                 sourcedPanel("When to see a doctor", "shield", d.see_doctor, "see-doctor") +
                 sourcedPanel("Prevention", "heart", d.prevention, "prevention") +
                 otherMatches(matches) +
-                '<section class="info-panel related-medicines" id="relatedMedicines">' +
-                relatedHeading() +
-                (hasRelief ? '<p class="empty-copy">Loading catalog products…</p>' : relatedNote(d.medicine_note)) +
-                '</section>';
+                (noOtc && !customNote ? '' :
+                    '<section class="info-panel related-medicines" id="relatedMedicines">' +
+                    relatedHeading() +
+                    (hasRelief ? '<p class="empty-copy">Loading catalog products…</p>' : relatedNote(d.medicine_note)) +
+                    '</section>');
             if (hasRelief) loadRelated(d);
         }
 
         // Red call-now banner with tap-to-call numbers, shown for urgent conditions and searches.
-        function hospitalButton(map) {
+        const NO_OTC_NOTE = "No over-the-counter medicine is suggested for this condition. Please see a doctor.";
+
+        function noOtcLine(show) {
+            return '<p class="no-otc-note" id="noOtcNote"' + (show ? '' : ' hidden') + '>' + escapeHtml(NO_OTC_NOTE) + '</p>';
+        }
+
+        function hospitalButton(map, noOtc) {
             if (!map || !/^https:\/\//.test(map.url || "")) return '';
             return '<div class="hospital-action"><a class="btn btn-outline" href="' + escapeHtml(map.url) +
                 '" target="_blank" rel="noopener noreferrer"><span class="icon icon-map"></span> Find a hospital near me</a>' +
-                '<small>Opens Google Maps. Call ahead to check availability.</small></div>';
+                '<small>Opens Google Maps. Call ahead to check availability.</small>' + noOtcLine(noOtc) + '</div>';
         }
 
         // "When to see a doctor" and "Prevention": only text saved from the source, omitted when there is none.
@@ -1454,7 +1464,7 @@
                 escapeHtml(title) + '</h3>' + body + '</section>';
         }
 
-        function emergencyBanner(info, map) {
+        function emergencyBanner(info, map, noOtc) {
             if (!info || !Array.isArray(info.numbers) || !info.numbers.length) return '';
             return '<section class="emergency-banner" role="alert" aria-label="Emergency contacts">' +
                 '<div class="emergency-banner-head"><span class="icon icon-shield"></span><div>' +
@@ -1468,6 +1478,7 @@
                 (map && /^https:\/\//.test(map.url || "")
                     ? '<a class="emergency-hospital" href="' + escapeHtml(map.url) + '" target="_blank" rel="noopener noreferrer">' +
                       '<span class="icon icon-map"></span> Find a hospital near me</a>' : '') +
+                (noOtc ? '<p class="no-otc-note on-red" id="noOtcNote">' + escapeHtml(NO_OTC_NOTE) + '</p>' : '') +
                 (info.note ? '<p class="emergency-note">' + escapeHtml(info.note) + '</p>' : '') +
                 '</section>';
         }
@@ -1526,8 +1537,10 @@
             if (!box || active !== mine) return;
             const data = response && response.success ? response.data : null;
             if (!data || !data.groups || !data.groups.length) {
-                box.innerHTML = relatedHeading() + relatedNote((data && data.note) || d.medicine_note ||
-                    "No catalog products are listed for this condition. Please ask a doctor or pharmacist.");
+                // Nothing in the catalog for this condition: say so next to the hospital button instead.
+                const line = document.getElementById("noOtcNote");
+                if (line) line.hidden = false;
+                box.remove();
                 return;
             }
             box.innerHTML = relatedHeading() +

@@ -81,3 +81,51 @@ class ExtrasTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WiderReliefTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from backend.app import app
+        cls.client = app.test_client()
+
+    def test_many_mild_topics_are_mapped(self):
+        self.assertGreaterEqual(len(medlineplus_guides.SAVED_RELIEF), 50)
+
+    def test_every_mapped_key_has_catalog_products(self):
+        from backend.disease_medicines import relief_groups
+        keys = {k for v in medlineplus_guides.SAVED_RELIEF.values() for k in v}
+        for key in sorted(keys):
+            self.assertTrue(relief_groups([key]), f"no catalog products for {key}")
+
+    def test_urgent_and_doctor_only_topics_never_get_medicines(self):
+        from backend.emergency import URGENT_TOPICS
+        mapped = {n.lower() for n in medlineplus_guides.SAVED_RELIEF}
+        self.assertFalse(mapped & URGENT_TOPICS)
+        for name in ("Asthma", "Diabetes", "Hypertension", "Tuberculosis", "Psoriasis", "Acne",
+                     "Dandruff, Cradle Cap, and Other Scalp Conditions", "Hives", "Anxiety"):
+            self.assertNotIn(name, medlineplus_guides.SAVED_RELIEF)
+
+    def test_new_topics_return_labelled_products(self):
+        for topic_id in ("mp_cough", "mp_gas", "mp_constipation", "mp_motion_sickness",
+                         "mp_gastroenteritis", "mp_sprains_and_strains", "mp_wounds_and_injuries"):
+            data = self.client.get("/api/disease/medicines?id=" + topic_id).get_json()["data"]
+            self.assertTrue(data["groups"], topic_id)
+            self.assertIn("symptom relief", data["relief_note"])
+
+    def test_single_ingredient_names_hinting_at_extras_are_skipped(self):
+        from backend.disease_medicines import relief_groups
+        for key in ("ambroxol_syrup", "simethicone", "dextromethorphan_syrup"):
+            for group in relief_groups([key]):
+                for product in group["products"]:
+                    self.assertNotRegex(product["medicine_name"], r"(?i)\bplus\b|\bd3\b|\+|enzyme")
+
+    def test_no_medicine_note_is_the_one_agreed_sentence(self):
+        sentence = "No over-the-counter medicine is suggested for this condition. Please see a doctor."
+        for q in ("psoriasis", "heart attack", "tuberculosis"):
+            guide = self.client.get("/api/disease?q=" + q).get_json()["data"]
+            self.assertEqual(guide["medicine_note"], sentence, q)
+        from pathlib import Path
+        js = (Path(__file__).parent / "static" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn(sentence, js)
+        self.assertIn('id="noOtcNote"', js)

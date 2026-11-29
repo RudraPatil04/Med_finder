@@ -315,10 +315,13 @@ def disease_guidance_api():
         return jsonify({"success": True, "data": _with_emergency(disease), "matches": []})
 
     if not query:
+        from backend.disease_service import get_all_guides_enriched
+
+        everything = [_with_emergency(d) for d in get_all_guides_enriched()]
         return jsonify({
             "success": True,
-            "data": get_disease_by_id_or_name(None),
-            "all": get_all_diseases(),
+            "data": everything[0],
+            "all": everything,
             "saved_topics": {"count": topic_count(), "source": source_info()},
         })
 

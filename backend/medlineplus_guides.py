@@ -19,8 +19,7 @@ DATA_FILE = Path(__file__).resolve().parent / "data" / "medlineplus_conditions.j
 EMERGENCY = ("This is general information, not a diagnosis. See a doctor about symptoms that "
              "worry you. Get emergency help (call 112 in India) for severe pain, breathing "
              "difficulty, chest pain, fainting, heavy bleeding or sudden weakness.")
-MEDICINE_NOTE = ("MED FINDER lists catalog products only for a few common symptoms. For this "
-                 "condition, ask a doctor or pharmacist which treatment suits you.")
+from backend.disease_service import SEE_DOCTOR as MEDICINE_NOTE  # one wording everywhere
 
 HOSPITAL_MAP_URL = "https://www.google.com/maps/search/hospital+near+me"
 
@@ -38,16 +37,54 @@ SAVED_RELIEF = {
     "Allergy": ["cetirizine", "levocetirizine", "loratadine", "fexofenadine"],
     "Hay Fever": ["cetirizine", "levocetirizine", "loratadine", "fexofenadine"],
     "Itching": ["cetirizine", "levocetirizine"],
-    "Heartburn": ["famotidine", "pantoprazole", "omeprazole"],
-    "Indigestion": ["famotidine", "pantoprazole", "omeprazole"],
+    "Heartburn": ["antacid_simethicone", "famotidine", "pantoprazole", "omeprazole"],
+    "Indigestion": ["antacid_simethicone", "famotidine", "pantoprazole", "omeprazole"],
     "Nausea and Vomiting": ["ors"],
     "Dehydration": ["ors"],
     "Back Pain": ["diclofenac_gel", "paracetamol"],
     "Pain": ["paracetamol"],
     "Period Pain": ["paracetamol"],
     "Arthritis": ["diclofenac_gel"],
-    "Athlete's Foot": ["clotrimazole_topical"],
+    "Athlete's Foot": ["clotrimazole_topical", "terbinafine_topical"],
     "Fungal Infections": ["clotrimazole_topical"],
+    # --- Added: mild, self-limiting conditions. Only products found in the catalog are ever shown. ---
+    "Cough": ["ambroxol_syrup", "dextromethorphan_syrup"],
+    "Gas": ["simethicone", "antacid_simethicone"],
+    "Constipation": ["bisacodyl"],
+    "Motion Sickness": ["dimenhydrinate"],
+    "Gastroenteritis": ["ors", "zinc_oral"],
+    "Rotavirus Infections": ["ors", "zinc_oral"],
+    "Norovirus Infections": ["ors"],
+    "Foodborne Illness": ["ors"],
+    "Sprains and Strains": ["diclofenac_gel", "paracetamol"],
+    "Sports Injuries": ["diclofenac_gel", "paracetamol"],
+    "Bursitis": ["diclofenac_gel", "paracetamol"],
+    "Tendinitis": ["diclofenac_gel", "paracetamol"],
+    "Osteoarthritis": ["diclofenac_gel", "paracetamol"],
+    "Back Injuries": ["diclofenac_gel", "paracetamol"],
+    "Knee Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Ankle Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Elbow Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Shoulder Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Wrist Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Hand Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Foot Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Hip Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Leg Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Arm Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Neck Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Finger Injuries and Disorders": ["paracetamol"],
+    "Toe Injuries and Disorders": ["paracetamol"],
+    "Heel Injuries and Disorders": ["diclofenac_gel", "paracetamol"],
+    "Premenstrual Syndrome": ["paracetamol", "ibuprofen"],
+    "Sinusitis": ["paracetamol", "cetirizine", "levocetirizine"],
+    "Insect Bites and Stings": ["cetirizine", "levocetirizine"],
+    "Mosquito Bites": ["cetirizine", "levocetirizine"],
+    "Bed Bugs": ["cetirizine", "levocetirizine"],
+    "Poison Ivy, Oak, and Sumac": ["cetirizine", "levocetirizine"],
+    "Wounds and Injuries": ["povidone_iodine"],
+    "Blisters": ["povidone_iodine"],
+    "Tinea Infections": ["clotrimazole_topical", "terbinafine_topical"],
 }
 
 _lock = threading.Lock()

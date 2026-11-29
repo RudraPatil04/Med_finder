@@ -44,7 +44,7 @@ class SavedTopicTests(unittest.TestCase):
         guide, _ = find_guides("psoriasis")
         self.assertTrue(guide["source"]["url"].startswith("https://medlineplus.gov/"))
         self.assertEqual(guide["relief"], [])
-        self.assertIn("ask a doctor or pharmacist", guide["medicine_note"])
+        self.assertEqual(guide["medicine_note"], "No over-the-counter medicine is suggested for this condition. Please see a doctor.")
         self.assertIn("not a diagnosis", guide["emergency"])
 
     def test_nonsense_finds_nothing(self):
