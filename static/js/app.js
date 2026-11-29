@@ -1104,12 +1104,15 @@
         if (!list || !detail) return;
 
         let diseases = [];
+        let savedTopics = 0;
         let active = null;
         let requestId = 0;
+        let listRequestId = 0;
 
         list.innerHTML = '<p class="empty-copy">Loading conditions…</p>';
         fetchJson("/api/disease").then(function (apiData) {
             diseases = apiData && apiData.success && Array.isArray(apiData.all) ? apiData.all : [];
+            savedTopics = apiData && apiData.saved_topics ? Number(apiData.saved_topics.count) || 0 : 0;
             if (!diseases.length) {
                 list.innerHTML = '<p class="empty-copy">Condition guidance could not be loaded. Please refresh the page.</p>';
                 announce("Condition guidance could not be loaded.");
@@ -1124,7 +1127,8 @@
             }
             showDisease(diseases[0]);
             renderDiseaseList(diseases);
-            announce(diseases.length + " conditions available.");
+            announce(diseases.length + " detailed guides" +
+                (savedTopics ? " and " + savedTopics + " MedlinePlus topics" : "") + " available.");
         });
 
         if (input) input.addEventListener("input", filterList);
@@ -1147,6 +1151,9 @@
                 showDisease(d);
                 list.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === button));
                 announce("Showing guidance for " + d.name + ".");
+            } else if (button.dataset.id) {
+                list.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === button));
+                openById(button.dataset.id);
             }
         });
 
@@ -1154,6 +1161,10 @@
             const button = event.target.closest("[data-show-id]");
             if (!button) return;
             const d = diseases.find((x) => x.id === button.dataset.showId);
+            if (!d) {
+                openById(button.dataset.showId);
+                return;
+            }
             if (d) {
                 if (input) input.value = "";
                 showDisease(d);
@@ -1191,10 +1202,37 @@
                 .map((x) => x.d);
         }
 
+        // The list shows curated guides at once, then adds saved MedlinePlus topics from the server.
+        const loadSavedMatches = debounce(async function (query) {
+            const mine = ++listRequestId;
+            const response = await fetchJson("/api/disease/search?q=" + encodeURIComponent(query));
+            if (mine !== listRequestId || query !== currentQuery()) return;
+            const items = response && response.success && Array.isArray(response.data) ? response.data : [];
+            if (!items.length) return;
+            const local = matchingDiseases(query);
+            const shown = new Set(local.map((d) => d.id));
+            const merged = local.concat(items.filter((x) => !shown.has(x.id)));
+            renderDiseaseList(merged, query);
+            announce(merged.length + (merged.length === 1 ? " condition matches." : " conditions match."));
+        }, 200);
+
+        async function openById(id) {
+            const mine = ++requestId;
+            active = id;
+            detail.innerHTML = '<article class="disease-hero"><p class="subline">Loading…</p></article>';
+            const response = await fetchJson("/api/disease?id=" + encodeURIComponent(id));
+            if (mine !== requestId) return;
+            if (response && response.success && response.data) {
+                showDisease(response.data, response.matches);
+                announce("Showing guidance for " + response.data.name + ".");
+            }
+        }
+
         function filterList() {
             const query = currentQuery();
             const matches = matchingDiseases(query);
             renderDiseaseList(matches, query);
+            if (query) loadSavedMatches(query);
             if (query) {
                 announce(matches.length
                     ? matches.length + (matches.length === 1 ? " condition matches." : " conditions match.")
@@ -1205,8 +1243,10 @@
         async function lookUp() {
             const query = currentQuery();
             if (!query) return;
+            // Strong curated matches (name or keyword) are answered here; anything weaker asks the
+            // server, which may hold a saved MedlinePlus topic with that exact title.
             const local = matchingDiseases(query);
-            if (local.length) {
+            if (local.length && matchTier(local[0], query) <= 1) {
                 showDisease(local[0]);
                 renderDiseaseList(local, query);
                 announce("Showing guidance for " + local[0].name + ".");
@@ -1219,8 +1259,16 @@
             const response = await fetchJson("/api/disease?q=" + encodeURIComponent(query));
             if (mine !== requestId) return;
             if (response && response.success && response.data) {
-                showDisease(response.data);
-                announce("Showing AI-generated general information for " + response.data.name + ".");
+                showDisease(response.data, response.matches);
+                announce(response.data.ai_generated
+                    ? "Showing AI-generated general information for " + response.data.name + "."
+                    : "Showing guidance for " + response.data.name + ".");
+                return;
+            }
+            if (local.length) {
+                showDisease(local[0]);
+                renderDiseaseList(local, query);
+                announce("Showing guidance for " + local[0].name + ".");
                 return;
             }
             renderNoGuide(query);
@@ -1233,7 +1281,8 @@
             detail.innerHTML =
                 '<article class="disease-hero">' +
                 '<h2>We don’t have a guide for “' + escapeHtml(query) + '” yet</h2>' +
-                '<p class="subline">Pick one of the ' + diseases.length + ' conditions in the list, or ask a doctor or pharmacist about your symptoms.</p>' +
+                '<p class="subline">We searched ' + diseases.length + ' detailed guides' + (savedTopics ? ' and ' + savedTopics + ' MedlinePlus health topics' : '') +
+                '. Try another name for the condition, pick one from the list, or ask a doctor or pharmacist about your symptoms.</p>' +
                 '<div class="badge-row disease-chips">' + popular.map((d) =>
                     '<button type="button" class="badge" data-show-id="' + escapeHtml(d.id) + '">' + escapeHtml(d.name) + '</button>').join("") +
                 '</div></article>';
@@ -1242,36 +1291,79 @@
         function renderDiseaseList(items, query) {
             list.innerHTML = items.map(function (d) {
                 return '<button type="button" class="' + (d.id === active ? "active" : "") + '" data-id="' + escapeHtml(d.id) + '">' +
-                    '<strong>' + escapeHtml(d.name) + '</strong><small>' + escapeHtml(d.category) + ' | ' + escapeHtml(d.severity) + '</small></button>';
+                    '<strong>' + escapeHtml(d.name) + '</strong><small>' + escapeHtml(d.category) + ' | ' +
+                    escapeHtml(d.severity || (d.source === "MedlinePlus" ? "MedlinePlus topic" : "Guide")) + '</small></button>';
             }).join("") || (query
                 ? '<p class="empty-copy">No guide in the list for “' + escapeHtml(query) + '”.</p>' +
                   '<button type="button" class="btn btn-outline btn-block" data-lookup="1">Look it up</button>'
                 : '<p class="empty-copy">No matching conditions.</p>');
         }
 
-        function showDisease(d) {
+        function showDisease(d, matches) {
             active = d.id;
             const ai = !!d.ai_generated;
             const hasRelief = Array.isArray(d.relief) && d.relief.length > 0;
+            const sections = Array.isArray(d.sections) ? d.sections : [];
             detail.innerHTML =
                 '<article class="disease-hero">' +
                 '<div class="badge-row"><span class="badge">' + escapeHtml(d.category || "Guidance") + '</span><span class="badge secondary">' + escapeHtml(d.severity || "Info") + '</span></div>' +
                 '<h2>' + escapeHtml(d.name || "Disease Guidance") + '</h2>' +
                 (ai ? '<p class="subline ai-note"><strong>AI-generated general information.</strong> Written by Gemini AI, not reviewed by a doctor, and may be incomplete or wrong.</p>' : '') +
                 (d.summary ? '<p class="subline">' + escapeHtml(d.summary) + '</p>' : '') +
+                (Array.isArray(d.also_called) && d.also_called.length
+                    ? '<p class="subline also-called">Also called: ' + escapeHtml(d.also_called.join(", ")) + '</p>' : '') +
+                sourceLine(d) +
                 '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>When to get urgent help</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
                 '</article>' +
-                '<div class="disease-panels">' +
-                panel("Symptoms", "activity", d.symptoms) +
-                panel("Causes", "heart", d.causes) +
-                panel("Lifestyle", "stethoscope", d.lifestyle) +
-                panel("Diet", "plus", d.diet) +
-                '</div>' +
+                (sections.length ? topicSections(sections) :
+                    '<div class="disease-panels">' +
+                    panel("Symptoms", "activity", d.symptoms) +
+                    panel("Causes", "heart", d.causes) +
+                    panel("Lifestyle", "stethoscope", d.lifestyle) +
+                    panel("Diet", "plus", d.diet) +
+                    '</div>') +
+                otherMatches(matches) +
                 '<section class="info-panel related-medicines" id="relatedMedicines">' +
                 relatedHeading() +
                 (hasRelief ? '<p class="empty-copy">Loading catalog products…</p>' : relatedNote(d.medicine_note)) +
                 '</section>';
             if (hasRelief) loadRelated(d);
+        }
+
+        function sourceLine(d) {
+            const src = d.source;
+            if (!src) {
+                return d.ai_generated ? '<p class="source-line">Source: Gemini AI (not reviewed by a doctor)</p>' : '';
+            }
+            const link = (url, label) => /^https:\/\//.test(url || "")
+                ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + '</a>'
+                : escapeHtml(label);
+            return '<p class="source-line">Source: ' + link(src.url, src.name) +
+                (src.edition ? ' (saved copy, ' + escapeHtml(src.edition) + ')' : '') +
+                (src.credit ? '. ' + escapeHtml(src.credit) : '.') +
+                (src.more_url ? ' Read more: ' + link(src.more_url, (src.more_name || "this topic") + " on MedlinePlus") + '.' : '') +
+                '</p>';
+        }
+
+        function topicSections(sections) {
+            return '<div class="topic-sections">' + sections.map(function (section) {
+                return '<article class="info-panel topic-section">' +
+                    (section.heading ? '<h3>' + escapeHtml(section.heading) + '</h3>' : '') +
+                    (section.blocks || []).map(function (block) {
+                        if (Array.isArray(block.ul)) {
+                            return '<ul>' + block.ul.map((item) => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul>';
+                        }
+                        return block.p ? '<p>' + escapeHtml(block.p) + '</p>' : '';
+                    }).join("") +
+                    '</article>';
+            }).join("") + '</div>';
+        }
+
+        function otherMatches(matches) {
+            if (!Array.isArray(matches) || !matches.length) return '';
+            return '<section class="info-panel other-matches"><h3>Other matching topics</h3><div class="badge-row disease-chips">' +
+                matches.map((m) => '<button type="button" class="badge secondary" data-show-id="' + escapeHtml(m.id) + '">' +
+                    escapeHtml(m.name) + '</button>').join("") + '</div></section>';
         }
 
         function relatedHeading() {

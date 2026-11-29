@@ -3112,3 +3112,35 @@ button,
     font-size: 12px;
     font-weight: 700;
 }
+
+/* Disease page: saved MedlinePlus topics and source lines */
+.source-line {
+    margin-top: 8px;
+    color: rgba(31, 41, 55, 0.7);
+    font-size: 13px;
+}
+
+.source-line a {
+    color: var(--secondary);
+    font-weight: 700;
+}
+
+.also-called {
+    font-size: 14px;
+}
+
+.topic-sections {
+    display: grid;
+    gap: 16px;
+}
+
+.topic-section p {
+    margin: 10px 0 0;
+    color: rgba(31, 41, 55, 0.84);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.other-matches .disease-chips {
+    margin-top: 12px;
+}

@@ -222,7 +222,7 @@ class AiDiseaseGuideTests(unittest.TestCase):
         from backend.app import app
         client = app.test_client()
         with mock.patch.object(ai_assistant.requests, "post", mock.Mock(return_value=gemini_json(GOOD_GUIDE))):
-            data = client.get("/api/disease?q=chickenpox").get_json()
+            data = client.get("/api/disease?q=zorblax%20syndrome").get_json()
         self.assertTrue(data["data"]["ai_generated"])
 
     def test_curated_conditions_never_call_gemini(self):

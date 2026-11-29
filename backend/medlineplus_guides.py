@@ -1,0 +1,139 @@
+"""
+Saved MedlinePlus health topics, used by the Disease page for conditions outside the
+30 curated guides. Read from backend/data/medlineplus_conditions.json (built once by
+etl/import_medlineplus_topics.py), so it works offline. No doses, no diagnoses, and no
+medicines are listed for these topics: related medicines stay limited to the curated
+guides, which use only the local catalog.
+"""
+
+import json
+import re
+import threading
+from pathlib import Path
+
+DATA_FILE = Path(__file__).resolve().parent / "data" / "medlineplus_conditions.json"
+
+EMERGENCY = ("This is general information, not a diagnosis. See a doctor about symptoms that "
+             "worry you. Get emergency help (call 112 in India) for severe pain, breathing "
+             "difficulty, chest pain, fainting, heavy bleeding or sudden weakness.")
+MEDICINE_NOTE = ("MED FINDER lists catalog products only for a few common symptoms. For this "
+                 "condition, ask a doctor or pharmacist which treatment suits you.")
+
+_lock = threading.Lock()
+_state = {}
+
+
+def _norm_words(text):
+    """Lowercase words with a plural 's' removed, so 'kidney stone' finds 'Kidney Stones'."""
+    words = re.findall(r"[a-z0-9]+", (text or "").lower().replace("'s", ""))
+    return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
+
+
+def _norm(text):
+    return " ".join(_norm_words(text))
+
+
+def _load():
+    with _lock:
+        if "topics" in _state:
+            return _state
+        try:
+            data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print(f"MedlinePlus topics unavailable ({error})")
+            data = {"topics": []}
+        topics = data.get("topics") or []
+        names = []
+        for topic in topics:
+            labels = [topic["name"]] + list(topic.get("also_called") or [])
+            names.append([(_norm(label), set(_norm_words(label))) for label in labels])
+        _state.update(meta={k: v for k, v in data.items() if k != "topics"},
+                      topics=topics, names=names,
+                      by_id={t["id"]: t for t in topics})
+        return _state
+
+
+def topic_count():
+    return len(_load()["topics"])
+
+
+def _tier(labels, q, q_words):
+    best = None
+    for i, (label, words) in enumerate(labels):
+        if label == q:
+            tier = 0 if i == 0 else 1          # exact title, then exact synonym
+        elif q_words and q_words <= words:
+            tier = 2
+        elif label.startswith(q):
+            tier = 3
+        elif re.search(r"\b" + re.escape(q), label):
+            tier = 4
+        else:
+            continue
+        # Shorter labels are closer matches ("Asthma" before "Asthma in Children").
+        key = (tier, len(label))
+        best = key if best is None or key < best else best
+    return best
+
+
+def search_topics(query, limit=10):
+    """MedlinePlus topics matching the query, best first: [(tier, topic)]."""
+    q = _norm(query)
+    if not q:
+        return []
+    state = _load()
+    q_words = set(q.split())
+    scored = []
+    for index, labels in enumerate(state["names"]):
+        key = _tier(labels, q, q_words)
+        if key is not None:
+            scored.append((key, index))
+    scored.sort()
+    return [(key[0], state["topics"][index]) for key, index in scored[:limit]]
+
+
+def source_info():
+    meta = _load()["meta"]
+    return {"name": "MedlinePlus, U.S. National Library of Medicine",
+            "edition": meta.get("edition"), "license": meta.get("license")}
+
+
+def guide(topic):
+    """A Disease-page guide for one saved topic."""
+    src = source_info()
+    groups = topic.get("groups") or []
+    return {
+        "id": topic["id"],
+        "name": topic["name"],
+        "category": topic.get("category") or "Health topic",
+        "severity": "General information",
+        "emergency": EMERGENCY,
+        "summary": None,
+        "symptoms": [], "causes": [], "lifestyle": [], "diet": [],
+        "keywords": list(topic.get("also_called") or []),
+        "also_called": list(topic.get("also_called") or [])[:6],
+        "groups": groups,
+        "sections": topic.get("sections") or [],
+        "relief": [],
+        "medicine_note": MEDICINE_NOTE,
+        "source": {
+            "name": src["name"],
+            "url": topic.get("url"),
+            "edition": src["edition"],
+            "credit": topic.get("credit"),
+        },
+    }
+
+
+def guide_by_id(topic_id):
+    topic = _load()["by_id"].get(topic_id)
+    return guide(topic) if topic else None
+
+
+def topic_url_for(names):
+    """MedlinePlus page for the first of these names that is a saved title or synonym, or None."""
+    for name in names:
+        for tier, topic in search_topics(name, limit=1):
+            if tier <= 1:
+                return topic.get("url"), topic["name"]
+    return None

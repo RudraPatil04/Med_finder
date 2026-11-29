@@ -371,3 +371,66 @@ def get_disease_by_id_or_name(query):
         return DISEASES_DB[0]
     matches = search_diseases(query)
     return matches[0] if matches else None
+
+
+# ---------------- Curated guides + saved MedlinePlus topics ----------------
+
+CURATED_SOURCE = {
+    "name": "MED FINDER general guide, written from common public-health advice",
+    "url": None,
+    "edition": None,
+    "credit": "Not a substitute for a doctor's advice.",
+}
+
+
+def with_source(disease):
+    """Copy of a curated guide with its Source line (and a MedlinePlus link where one exists)."""
+    from backend.medlineplus_guides import topic_url_for
+
+    guide = dict(disease)
+    source = dict(CURATED_SOURCE)
+    found = topic_url_for([disease["name"], *disease.get("keywords", [])[:3]])
+    if found:
+        source["more_url"], source["more_name"] = found
+    guide["source"] = source
+    return guide
+
+
+def find_guides(query, limit=8):
+    """
+    Best guide for a query plus a few other matches: (guide or None, [{id, name, category}]).
+
+    Order: curated name or keyword match, then a MedlinePlus title or synonym, then a
+    curated category match, then a partial MedlinePlus match, then a curated symptom match.
+    """
+    from backend.medlineplus_guides import guide, search_topics
+
+    q_clean = " ".join((query or "").lower().split())
+    curated = [(match_tier(d, q_clean), d) for d in DISEASES_DB]
+    curated = sorted(((t, i, d) for i, (t, d) in enumerate(curated) if t is not None), key=lambda s: s[:2])
+    saved = search_topics(query, limit=limit + 1)
+
+    ranked = [({0: 0, 1: 0, 2: 2}.get(t, 4), "c", d) for t, _i, d in curated]
+    ranked += [((1 if t <= 1 else 3), "m", topic) for t, topic in saved]
+    ranked.sort(key=lambda r: r[0])        # stable: keeps each list's own order inside a rank
+
+    if not ranked:
+        return None, []
+    _rank, kind, best = ranked[0]
+    best_guide = with_source(best) if kind == "c" else guide(best)
+    curated_names = {d["name"].lower() for _t, _i, d in curated}
+    more_url = best_guide["source"].get("more_url")
+    ranked = [r for r in ranked[1:]
+              if r[1] == "c" or (r[2].get("url") != more_url and r[2]["name"].lower() not in curated_names)]
+    others = [{"id": item["id"], "name": item["name"], "category": item["category"],
+               "source": "MED FINDER" if k == "c" else "MedlinePlus"}
+              for _r, k, item in ranked[:limit]]
+    return best_guide, others
+
+
+def guide_by_id(guide_id):
+    """A curated or saved guide by its id, or None."""
+    from backend.medlineplus_guides import guide_by_id as saved_by_id
+
+    curated = next((d for d in DISEASES_DB if d["id"] == guide_id), None)
+    return with_source(curated) if curated else saved_by_id(guide_id)

@@ -287,17 +287,28 @@ def cheapest():
 
 @medicine_bp.route("/disease", methods=["GET"])
 def disease_guidance_api():
+    """Curated guides first, then saved MedlinePlus topics, then the optional Gemini guide."""
+    from backend.disease_service import find_guides, guide_by_id
+    from backend.medlineplus_guides import source_info, topic_count
 
     query = request.args.get("q", "").strip()
+    guide_id = request.args.get("id", "").strip()
+
+    if guide_id:
+        disease = guide_by_id(guide_id)
+        if disease is None:
+            return jsonify({"success": False, "data": None, "message": "Unknown condition."}), 404
+        return jsonify({"success": True, "data": disease, "matches": []})
 
     if not query:
         return jsonify({
             "success": True,
             "data": get_disease_by_id_or_name(None),
-            "all": get_all_diseases()
+            "all": get_all_diseases(),
+            "saved_topics": {"count": topic_count(), "source": source_info()},
         })
 
-    disease = get_disease_by_id_or_name(query)
+    disease, matches = find_guides(query)
 
     if disease is None:
         # Optional Gemini guide (off unless MEDFINDER_AI_ASSISTANT=1); None on any failure.
@@ -315,8 +326,25 @@ def disease_guidance_api():
 
     return jsonify({
         "success": True,
-        "data": disease
+        "data": disease,
+        "matches": matches,
     })
+
+
+@medicine_bp.route("/disease/search", methods=["GET"])
+def disease_search_api():
+    """Names of curated guides and saved MedlinePlus topics that match a query (for the list)."""
+    from backend.disease_service import find_guides
+
+    query = request.args.get("q", "").strip()[:80]
+    if not query:
+        return jsonify({"success": True, "data": []})
+    best, others = find_guides(query, limit=15)
+    items = []
+    if best is not None:
+        items.append({"id": best["id"], "name": best["name"], "category": best["category"],
+                      "source": "MedlinePlus" if best["id"].startswith("mp_") else "MED FINDER"})
+    return jsonify({"success": True, "data": items + others})
 
 
 @medicine_bp.route("/disease/medicines", methods=["GET"])
