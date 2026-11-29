@@ -118,8 +118,12 @@ PHRASES = {
     "paralysis": ["Stroke"],
     "fits": ["Seizures", "Epilepsy"],
     "seizure": ["Seizures", "Epilepsy"],
-    "dog bite": ["Bites and Stings", "Rabies"],
-    "snake bite": ["Bites and Stings"],
+    "dog bite": ["Animal Bites", "Rabies"],
+    "heatstroke": ["Heat Illness"], "heat stroke": ["Heat Illness"], "sunstroke": ["Heat Illness"],
+    "sun stroke": ["Heat Illness"], "heart attack symptoms": ["Heart Attack"],
+    "fainted": ["Fainting"], "passed out": ["Fainting"], "unconscious": ["Fainting", "Shock"],
+    "cant breathe": ["Breathing Problems", "Asthma"], "brain stroke": ["Stroke"],
+    "snake bite": ["Animal Bites"], "snakebite": ["Animal Bites"],
 }
 
 # "<body part> pain|ache|problem|trouble" falls back to the matching saved topics.

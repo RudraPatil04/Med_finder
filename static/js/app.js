@@ -1401,6 +1401,7 @@
             const hasRelief = Array.isArray(d.relief) && d.relief.length > 0;
             const sections = Array.isArray(d.sections) ? d.sections : [];
             detail.innerHTML =
+                emergencyBanner(d.emergency_contacts) +
                 '<article class="disease-hero">' +
                 '<div class="badge-row"><span class="badge">' + escapeHtml(d.category || "Guidance") + '</span><span class="badge secondary">' + escapeHtml(d.severity || "Info") + '</span></div>' +
                 '<h2>' + escapeHtml(d.name || "Disease Guidance") + '</h2>' +
@@ -1424,6 +1425,22 @@
                 (hasRelief ? '<p class="empty-copy">Loading catalog products…</p>' : relatedNote(d.medicine_note)) +
                 '</section>';
             if (hasRelief) loadRelated(d);
+        }
+
+        // Red call-now banner with tap-to-call numbers, shown for urgent conditions and searches.
+        function emergencyBanner(info) {
+            if (!info || !Array.isArray(info.numbers) || !info.numbers.length) return '';
+            return '<section class="emergency-banner" role="alert" aria-label="Emergency contacts">' +
+                '<div class="emergency-banner-head"><span class="icon icon-shield"></span><div>' +
+                '<strong>' + escapeHtml(info.title || "This may be an emergency") + '</strong>' +
+                '<p>' + escapeHtml(info.call_now || "Call now.") + '</p></div></div>' +
+                '<div class="emergency-numbers">' + info.numbers.map(function (n) {
+                    const digits = String(n.number).replace(/\D/g, "");
+                    return '<a class="emergency-call" href="tel:' + digits + '"><b>Call ' + escapeHtml(digits) + '</b><small>' +
+                        escapeHtml(n.label || "") + '</small></a>';
+                }).join("") + '</div>' +
+                (info.note ? '<p class="emergency-note">' + escapeHtml(info.note) + '</p>' : '') +
+                '</section>';
         }
 
         function sourceLine(d) {
@@ -1937,6 +1954,7 @@
     function formatAssistantText(text) {
         return escapeHtml(text)
             .replace(/\[([^\]\n]{1,120})\]\((\/medicine\/\d+)\)/g, '<a href="$2">$1</a>')
+            .replace(/\[([^\]\n]{1,40})\]\(tel:(\d{3,5})\)/g, '<a class="tel-link" href="tel:$2">$1</a>')
             .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
             .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>")
             .replace(/\n/g, "<br>");

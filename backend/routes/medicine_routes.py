@@ -285,6 +285,16 @@ def cheapest():
 # Disease Guidance API
 # ==========================================================
 
+def _with_emergency(disease, query=""):
+    """Add the emergency-numbers block when the guide or the searched words are urgent."""
+    from backend.emergency import emergency_for
+
+    block = emergency_for(disease, query)
+    if block:
+        disease = dict(disease, emergency_contacts=block)
+    return disease
+
+
 @medicine_bp.route("/disease", methods=["GET"])
 def disease_guidance_api():
     """Curated guides first, then saved MedlinePlus topics, then the optional Gemini guide."""
@@ -298,7 +308,7 @@ def disease_guidance_api():
         disease = guide_by_id(guide_id)
         if disease is None:
             return jsonify({"success": False, "data": None, "message": "Unknown condition."}), 404
-        return jsonify({"success": True, "data": disease, "matches": []})
+        return jsonify({"success": True, "data": _with_emergency(disease), "matches": []})
 
     if not query:
         return jsonify({
@@ -326,7 +336,7 @@ def disease_guidance_api():
 
     return jsonify({
         "success": True,
-        "data": disease,
+        "data": _with_emergency(disease, query),
         "matches": matches,
     })
 

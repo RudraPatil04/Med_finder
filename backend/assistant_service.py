@@ -23,6 +23,9 @@ DISCLAIMER = (
     "pharmacist before starting, stopping or switching any medicine."
 )
 
+from backend.emergency import assistant_reply as emergency_assistant_reply
+from backend.emergency import is_emergency_text, is_self_harm_text
+
 EMERGENCY_KEYWORDS = [
     "chest pain", "heart attack", "can't breathe", "cannot breathe",
     "severe bleeding", "unconscious", "stroke", "poisoning", "overdose",
@@ -145,10 +148,8 @@ def process_assistant_query(user_message):
 
     msg = user_message.strip().lower()
 
-    if any(k in msg for k in EMERGENCY_KEYWORDS):
-        return ("🚨 **EMERGENCY WARNING**: Based on what you described, please seek "
-                "immediate emergency medical care or call your local emergency services "
-                "(e.g. 112 / 108) right away. Do not delay professional hospital evaluation.")
+    if is_emergency_text(user_message):
+        return emergency_assistant_reply(is_self_harm_text(user_message))
 
     found_meds = find_medicines(user_message)
 
