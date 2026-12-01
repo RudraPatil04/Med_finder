@@ -278,8 +278,8 @@ class FakeSession:
         return [[self.logits]]
 
 
-LUNG_META = {"classes": ["Bacterial Pneumonia", "Corona Virus Disease", "Normal", "Tuberculosis", "Viral Pneumonia"],
-             "output": "logits", "preprocess": {"size": 224},
+LUNG_META = {"classes": ["No disease", "Pneumonia", "COVID-19", "Tuberculosis"],
+             "output": "logits",
              "test": {"accuracy": 90.0, "recall": {"Tuberculosis": 0.97}}}
 
 
@@ -312,23 +312,46 @@ class LungModelTests(unittest.TestCase):
 
     def test_chest_xray_gets_model_match_and_card(self):
         chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part="chest")
-        result = self.run_with([0, 0, 0, 5, 0], chest)
+        result = self.run_with([0, 0, 0, 5], chest)
         m = result["lung_model"]
         self.assertIn("Tuberculosis", m["headline"])
         self.assertEqual(m["condition"]["key"], "tuberculosis")
-        self.assertIn("held-out test", m["label"])
+        self.assertIn("90.0% accurate on held-out images", m["label"])
         self.assertEqual(m["classes"][0]["test_recall"], 0.97)
 
     def test_no_disease_class_is_never_called_normal(self):
         chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part="chest")
-        m = self.run_with([0, 0, 5, 0, 0], chest)["lung_model"]
+        m = self.run_with([5, 0, 0, 0], chest)["lung_model"]
         self.assertNotIn("normal", m["headline"].lower())
         self.assertIn("does not mean the X-ray is normal", m["advice"])
         self.assertNotIn("condition", m)
         self.assertTrue(all("normal" not in c["name"].lower() for c in m["classes"]))
 
+    def test_preprocess_matches_training_shape_and_inverts_negatives(self):
+        import numpy as np
+        from PIL import Image
+        from backend import lung_preprocess
+
+        # a film stored as a negative: bright border, bright lungs, dark middle (mediastinum)
+        neg = np.full((256, 256), 240, np.uint8)
+        neg[64:192, 64:192] = 60
+        neg[64:160, 48:96] = 200
+        neg[64:160, 160:208] = 200
+        neg[64:160, 112:144] = 20
+        self.assertTrue(lung_preprocess.auto_invert(neg)[1])
+        self.assertFalse(lung_preprocess.auto_invert(255 - neg)[1])
+        x = lung_preprocess.preprocess(Image.fromarray(255 - neg))
+        self.assertEqual(x.shape, (1, 3, 224, 224))
+        self.assertEqual(x.dtype, np.float32)
+
+    def test_label_states_the_known_weakness(self):
+        chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part="chest")
+        m = self.run_with([0, 5, 0, 0], chest)["lung_model"]
+        self.assertIn("often says pneumonia", m["external_note"])
+        self.assertEqual(m["condition"]["key"], "pneumonia")
+
     def test_wrist_xray_does_not_run_lung_model(self):
-        result = self.run_with([0, 0, 0, 5, 0], FRACTURE_IMAGE)
+        result = self.run_with([0, 0, 0, 5], FRACTURE_IMAGE)
         self.assertNotIn("lung_model", result)
 
 

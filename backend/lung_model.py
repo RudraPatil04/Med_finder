@@ -1,7 +1,6 @@
 """
-Optional second opinion on a CHEST X-ray from a small classifier trained on a public Kaggle
-dataset (lungs-disease-dataset-4-types: bacterial pneumonia, viral pneumonia, COVID-19,
-tuberculosis, no-disease). Trained and measured outside this repo (see the .json next to the
+Optional second opinion on a CHEST X-ray from a small classifier trained on two public Kaggle
+chest X-ray datasets (classes: no disease, pneumonia, COVID-19, tuberculosis). Trained and measured outside this repo (see the .json next to the
 model for the held-out test numbers); the app only runs the exported ONNX file.
 
 Off unless MEDFINDER_LUNG_MODEL points at the .onnx file AND onnxruntime is installed.
@@ -19,14 +18,19 @@ from pathlib import Path
 
 MODEL_ENV = "MEDFINDER_LUNG_MODEL"
 
-# model class name -> (plain name shown, condition card key or None)
+# model class name -> (plain name shown, condition card key or None).
+# v2 (mixed-source) uses the first four; v1 names are kept so an old file still reads.
 CLASS_INFO = {
+    "No disease": ("No match to the disease classes", None),
+    "Pneumonia": ("Pneumonia or lung infection", "pneumonia"),
+    "COVID-19": ("COVID-19 lung changes", "pneumonia"),
+    "Tuberculosis": ("Tuberculosis (TB)", "tuberculosis"),
     "Bacterial Pneumonia": ("Pneumonia (bacterial type)", "pneumonia"),
     "Viral Pneumonia": ("Pneumonia (viral type)", "pneumonia"),
     "Corona Virus Disease": ("COVID-19 lung changes", "pneumonia"),
-    "Tuberculosis": ("Tuberculosis (TB)", "tuberculosis"),
     "Normal": ("No match to the disease classes", None),
 }
+NO_DISEASE = ("No disease", "Normal")
 CHEST_WORDS = ("chest", "lung", "thorax", "thoracic")
 LUNG_FINDINGS = ("pneumonia", "tuberculosis", "pleural_effusion", "collapsed_lung", "lung_mass")
 
@@ -70,16 +74,11 @@ def is_chest(check):
 
 
 def _tensor(image, meta):
-    import numpy as np
+    from backend import lung_preprocess
 
-    pre = meta.get("preprocess") or {}
-    size = int(pre.get("size", 224))
-    mean = np.array(pre.get("mean", [0.485, 0.456, 0.406]), dtype=np.float32)
-    std = np.array(pre.get("std", [0.229, 0.224, 0.225]), dtype=np.float32)
-    gray = image.convert("L").resize((size, size))
-    arr = np.asarray(gray.convert("RGB"), dtype=np.float32) / 255.0
-    arr = (arr - mean) / std
-    return arr.transpose(2, 0, 1)[None].astype(np.float32)
+    if meta.get("classes") and meta["classes"][0] == "No disease":  # v2 mixed-source model
+        return lung_preprocess.preprocess(image)
+    raise ValueError("this lung model file needs its own preprocessing; use the v2 model")
 
 
 def _softmax(values):
@@ -111,16 +110,18 @@ def check(image):
     top_class, top_p = ranked[0]
     top_name, card_key = CLASS_INFO.get(top_class, (top_class, None))
     accuracy = (meta.get("test") or {}).get("accuracy")
-    if top_class == "Normal":
-        headline = "The trained lung model did not match this X-ray to any of its 4 disease classes"
-        advice = ("It only knows 4 lung diseases and was trained on clean hospital images, so this does not "
+    if top_class in NO_DISEASE:
+        headline = "The trained lung model did not match this X-ray to any of its disease classes"
+        advice = ("It only knows a few lung diseases and was trained on clean hospital images, so this does not "
                   "mean the X-ray is normal. A doctor reading the original film decides that.")
     else:
         headline = f"The trained lung model's closest match: {top_name} ({round(top_p * 100)}%)"
         advice = "A pattern match, not a diagnosis. Show the original X-ray and report to your doctor."
-    label = ("Trained lung model (public Kaggle chest X-ray dataset"
-             + (f", {accuracy:.1f}% accurate on its own held-out test images" if accuracy else "")
-             + "). Photos of films are harder than those images. Not a diagnosis.")
+    label = ("Trained lung model (two public Kaggle chest X-ray datasets"
+             + (f", {accuracy:.1f}% accurate on held-out images from them" if accuracy else "")
+             + "). Not a diagnosis.")
+    caution = ("Known weakness: on X-rays from hospitals outside its training data it often says pneumonia "
+               "when the lungs are healthy. Phone photos of films are harder still.")
     return {"label": label, "headline": headline, "advice": advice, "top_class": top_class,
             "top_percent": round(top_p * 100), "card_key": card_key, "classes": rows,
-            "external_note": meta.get("external_note", "")}
+            "external_note": caution}
