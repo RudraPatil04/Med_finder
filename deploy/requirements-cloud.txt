@@ -1,0 +1,3 @@
+# Extra packages for the cloud host only (the laptop does not need them).
+gunicorn>=22.0
+huggingface_hub>=0.24
