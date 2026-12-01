@@ -33,6 +33,16 @@ Measured in this container with the real database (2026-12-01): 274 MB memory of
 At 0.5 CPU (Starter) searches took ~0.6 s; at 0.1 CPU (Free) the first search took 74 s
 and later ones 2 to 4 s.
 
+## Live copy (set up 2026-12-01)
+
+- URL: https://medfinder-6yjv.onrender.com (Render Free, Singapore, branch
+  `claude/project-thread-wk24ga`). Database from private dataset `RudraPatil/medfinder-db`.
+- Keep-awake: `.github/workflows/keep-awake.yml` pings `/health` and one search every
+  10 minutes once it is on the default branch and the repository variable
+  `MEDFINDER_PUBLIC_URL` is set. One always-on free service uses about 744 of Render's
+  750 free hours a month. GitHub can delay scheduled runs, so still open the site
+  10 minutes before a demo.
+
 ## Limits to know
 
 - **Free plan sleeps after 15 minutes with no visitors**; waking takes 1 to 2 minutes
