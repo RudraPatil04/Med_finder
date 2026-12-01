@@ -1,145 +1,81 @@
 {% extends "base.html" %}
 {% from "_condition_card.html" import condition_card %}
 
-{% block title %}Scans and reports - MED FINDER{% endblock %}
+{% block title %}Check an X-ray or MRI - MED FINDER{% endblock %}
 {% block body_class %}page-hero{% endblock %}
 
 {% block content %}
 <section class="app-shell scans-page">
     <div class="page-heading">
-        <span class="pill-label"><span class="icon icon-activity"></span> Scans and reports</span>
-        <h1>Understand your <span>scan</span></h1>
-        <p>What an MRI, CT, X-ray or ultrasound is, why a doctor orders it, what the findings can mean, and what to do next. You can also paste your scan report to have its words explained simply.</p>
-        <p class="scans-actions">
-            <a class="pf-btn" href="#report-explainer"><span class="icon icon-upload" aria-hidden="true"></span>Check my scan or report</a>
-        </p>
+        <span class="pill-label"><span class="icon icon-activity"></span> Scans</span>
+        <h1>Check your <span>X-ray</span> or <span>MRI</span></h1>
+        <p>Upload a clear photo of your scan in the matching box. The AI says what it may see, then we show only what is relevant to that finding: what it is, how doctors treat it, precautions and when to get urgent care.</p>
     </div>
 
     <p class="scans-disclaimer" role="note"><span class="icon icon-info" aria-hidden="true"></span>{{ guide.disclaimer }}</p>
 
-    <div class="scan-tabs" role="tablist" aria-label="Type of scan">
-        {% for scan in guide.scans %}
-        <button type="button" role="tab" id="tab-{{ scan.id }}" aria-controls="panel-{{ scan.id }}"
-                aria-selected="{{ 'true' if scan.id == active_scan or (loop.first and active_scan not in guide.scans|map(attribute='id')|list) else 'false' }}"
-                data-scan-tab="{{ scan.id }}"><span class="icon {{ scan.icon }}" aria-hidden="true"></span>{{ scan.name }}</button>
+    <div class="scan-uploads" id="report-explainer">
+        {% for box in upload_boxes %}
+        <form class="scan-upload" data-scan-type="{{ box.id }}" id="upload-{{ box.id }}" aria-labelledby="upload-{{ box.id }}-title">
+            <header class="scan-upload-head">
+                <span class="cond-icon"><span class="icon {{ box.icon }}" aria-hidden="true"></span></span>
+                <div>
+                    <h2 id="upload-{{ box.id }}-title">{{ box.title }}</h2>
+                    <p>{{ box.looks_for }}</p>
+                </div>
+            </header>
+            <label class="report-drop" data-drop>
+                <input name="file" type="file" accept="image/*,application/pdf" data-file>
+                <img alt="" hidden data-preview>
+                <span class="report-drop-icon" aria-hidden="true"><span class="icon icon-upload"></span></span>
+                <strong data-file-label>Add {{ box.short }} photo</strong>
+                <small>JPG, PNG, WEBP or PDF, up to 10 MB. Tap to choose or drop it here.</small>
+            </label>
+            <div class="report-controls">
+                <button class="pf-btn" type="submit" data-submit><span class="icon icon-sparkles" aria-hidden="true"></span><span>Check {{ box.short }}</span></button>
+                <button class="pf-btn outline small" type="button" data-clear hidden>Remove</button>
+            </div>
+        </form>
         {% endfor %}
     </div>
 
-    {% set ids = guide.scans|map(attribute='id')|list %}
-    {% for scan in guide.scans %}
-    {% set selected = scan.id == active_scan or (loop.first and active_scan not in ids) %}
-    <section class="scan-panel" role="tabpanel" id="panel-{{ scan.id }}" aria-labelledby="tab-{{ scan.id }}" data-scan-panel="{{ scan.id }}" {% if not selected %}hidden{% endif %}>
-        <div class="scan-intro">
-            <div>
-                <h2>{{ scan.name }}</h2>
-                <p class="scan-aka">Also called: {{ scan.also_called|join(', ') }}</p>
-                <p class="scan-what">{{ scan.what }}</p>
-            </div>
-            <p class="scan-safety"><strong>Is it safe?</strong> {{ scan.safety }}</p>
-        </div>
+    <p class="report-privacy">
+        {% if ai_reports %}
+        Your photo is sent to Google Gemini (AI) to read it, and is not saved on this server. Crop out your name, phone number and ID numbers first.
+        {% else %}
+        AI is off on this computer, so scan photos cannot be checked. You can still paste a written report below. Nothing is sent outside this computer.
+        {% endif %}
+    </p>
 
-        <div class="scan-basics">
-            <article class="scan-card">
-                <h3><span class="icon icon-list" aria-hidden="true"></span>How it is done</h3>
-                <ul>{% for item in scan.how %}<li>{{ item }}</li>{% endfor %}</ul>
-            </article>
-            <article class="scan-card">
-                <h3><span class="icon icon-check" aria-hidden="true"></span>How to prepare</h3>
-                <ul>{% for item in scan.prepare %}<li>{{ item }}</li>{% endfor %}</ul>
-            </article>
-            <article class="scan-card warn">
-                <h3><span class="icon icon-alert-circle" aria-hidden="true"></span>Tell the staff first</h3>
-                <ul>{% for item in scan.tell_staff %}<li>{{ item }}</li>{% endfor %}</ul>
-            </article>
-        </div>
+    <p class="sr-only" id="reportStatus" role="status" aria-live="polite"></p>
+    <div class="report-result" id="reportResult" hidden></div>
 
-        <h3 class="scan-sub">Common problems this scan can find</h3>
-        <p class="scan-sub-note">What each looks like on the scan, how doctors treat it, precautions, and warning signs. General information only.</p>
-        <div class="cond-cards">
-            {% for c in scan.conditions %}{{ condition_card(c) }}{% endfor %}
-        </div>
+    <details class="scan-tips">
+        <summary>Tips for a photo the AI can read</summary>
+        <ul>
+            <li>Hold the film against a bright window or light box, or photograph the screen straight on.</li>
+            <li>Fit the whole film in the picture, without glare or fingers on it.</li>
+            <li>If you have more than one view, check each one; one view can miss things.</li>
+        </ul>
+    </details>
 
-        <h3 class="scan-sub">Why it is ordered, and what the findings can mean</h3>
-        <p class="scan-sub-note">Reasons and possible findings, by part of the body. A finding on this list is something a scan <em>can</em> show, not something your scan shows. Only your doctor can say which, if any, applies to you.</p>
-        <div class="body-parts">
-            {% for part in scan.body_parts %}
-            <details class="body-part" {% if loop.first %}open{% endif %}>
-                <summary><span>{{ part.name }}</span><span class="icon icon-chevron-right" aria-hidden="true"></span></summary>
-                <div class="body-part-grid">
-                    <div>
-                        <h4>Common reasons a doctor orders it</h4>
-                        <ul>{% for item in part.why %}<li>{{ item }}</li>{% endfor %}</ul>
-                    </div>
-                    <div>
-                        <h4>An abnormal result may be due to</h4>
-                        <ul>{% for item in part.findings %}<li>{{ item }}</li>{% endfor %}</ul>
-                    </div>
-                </div>
-                {% if part.note %}<p class="body-part-note">{{ part.note }}</p>{% endif %}
-                {% if part.topic_links %}
-                <p class="topic-chips"><span>Read about:</span>
-                    {% for t in part.topic_links %}<a href="{{ t.disease_url }}">{{ t.name }}</a>{% endfor %}
-                </p>
-                {% endif %}
-                <p class="scan-source">Source: <a href="{{ part.source.url }}" rel="noopener" target="_blank">{{ part.source.title }}</a>, {{ part.source.name }} (page reviewed {{ part.source.reviewed }}). Summarised in plain words.</p>
-            </details>
-            {% endfor %}
-        </div>
-        <p class="scan-source">Source: <a href="{{ scan.source.url }}" rel="noopener" target="_blank">{{ scan.source.title }}</a>, {{ scan.source.name }} (page reviewed {{ scan.source.reviewed }}, read {{ scan.source.read_on }}). Summarised in plain words; no doses or treatments.</p>
-    </section>
-    {% endfor %}
-
-    <section class="next-steps">
-        <article class="scan-card">
-            <h3><span class="icon icon-arrow-right" aria-hidden="true"></span>After your scan: next steps</h3>
-            <ol>{% for step in guide.next_steps %}<li>{{ step }}</li>{% endfor %}</ol>
-        </article>
-        <article class="scan-card">
-            <h3><span class="icon icon-message" aria-hidden="true"></span>Questions to ask your doctor</h3>
-            <ul>{% for q in guide.doctor_questions %}<li>{{ q }}</li>{% endfor %}</ul>
-        </article>
-    </section>
-    <p class="scans-urgent" role="note"><span class="icon icon-shield" aria-hidden="true"></span>{{ guide.urgent_note }}</p>
-
-    <section class="report-explainer" id="report-explainer" aria-labelledby="reportHeading">
-        <div class="report-head">
-            <h2 id="reportHeading">Check my scan or report</h2>
-            <p>Upload a photo of your X-ray, CT, MRI or ultrasound picture, or of the written report (photo or PDF). You can also paste the report text. The AI says what it may see and explains the words simply, then we show what to do next. It is an aid, not a diagnosis.</p>
-        </div>
+    <details class="scan-tips" id="paste-report">
+        <summary>Have a written report instead? Paste it here</summary>
         <form class="report-form" id="reportForm">
-            <div class="report-inputs">
-                <div class="report-drop" id="reportDrop">
-                    <input id="reportFile" name="file" type="file" accept="image/*,application/pdf,.txt" aria-describedby="reportDropHelp">
-                    <img id="reportPreview" alt="" hidden>
-                    <span class="report-drop-icon" aria-hidden="true"><span class="icon icon-upload"></span></span>
-                    <strong id="reportFileLabel">Upload scan picture or report</strong>
-                    <small id="reportDropHelp">X-ray, CT, MRI or ultrasound photo, or report as JPG, PNG or PDF (up to 10 MB)</small>
-                </div>
-                <div class="report-paste">
-                    <label for="reportText">Or paste the report text</label>
-                    <textarea id="reportText" name="text" rows="7" maxlength="6000"
-                              placeholder="For example: Impression: L4-L5 diffuse disc bulge indenting the thecal sac. Mild bilateral neural foraminal narrowing. Clinical correlation recommended."></textarea>
-                </div>
-            </div>
+            <label for="reportText" class="sr-only">Report text</label>
+            <textarea id="reportText" name="text" rows="6" maxlength="6000"
+                      placeholder="For example: Impression: L4-L5 diffuse disc bulge indenting the thecal sac. Clinical correlation recommended."></textarea>
             <div class="report-controls">
-                <button class="pf-btn" type="submit" id="reportSubmit"><span class="icon icon-sparkles" aria-hidden="true"></span>Check and explain</button>
+                <button class="pf-btn" type="submit" id="reportSubmit"><span class="icon icon-sparkles" aria-hidden="true"></span><span>Explain report</span></button>
                 <button class="pf-btn outline small" type="button" id="reportSample">Try a sample report</button>
-                <button class="pf-btn outline small" type="button" id="reportClear" hidden>Remove file</button>
             </div>
-            <p class="report-privacy">
-                {% if ai_reports %}
-                Your file is sent to Google Gemini (AI) to read it, and is not saved on this server. Crop out your name, phone number and ID numbers first.
-                {% else %}
-                AI is off on this computer: pasted or printed report text is explained with the built-in word list, but scan pictures cannot be checked. Nothing is sent outside this computer.
-                {% endif %}
-            </p>
         </form>
-        <p class="sr-only" id="reportStatus" role="status" aria-live="polite"></p>
-        <div class="report-result" id="reportResult" hidden></div>
-    </section>
+    </details>
+
+    <p class="scans-urgent" role="note"><span class="icon icon-shield" aria-hidden="true"></span>{{ guide.urgent_note }}</p>
 </section>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/scans.js', v='20261201-1') }}"></script>
+<script src="{{ url_for('static', filename='js/scans.js', v='20261201-2') }}"></script>
 {% endblock %}

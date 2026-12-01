@@ -52,15 +52,24 @@ FORBIDDEN = re.compile(
     r"rules? out|take (?:a |an )?(?:tablet|medicine|painkiller)|\d+(?:\.\d+)?\s*(?:mg|mcg|ml)\b)", re.I)
 
 
-def prompt():
-    return PROMPT % ", ".join(f'"{k}"' for k in FINDING_KEYS)
+EXPECTED_NOTE = ("The person uploaded this in the {name} box. Allowed findings in this box: {keys}. "
+                 "If the picture is clearly a different kind of scan, still fill \"modality\" truthfully.")
+
+
+def prompt(expected=None):
+    """System prompt; `expected` ("xray" or "mri") narrows the allowed findings."""
+    keys = scan_conditions.BY_SCAN.get(expected) or FINDING_KEYS
+    text = PROMPT % ", ".join(f'"{k}"' for k in keys)
+    if expected in MODALITIES:
+        text += "\n" + EXPECTED_NOTE.format(name=MODALITIES[expected], keys=", ".join(keys))
+    return text
 
 
 def _clean(value, limit):
     return " ".join(str(value or "").split())[:limit]
 
 
-def parse(text):
+def parse(text, expected=None):
     """{"kind": ...} plus checked fields, or None when the answer is unusable or breaks a rule."""
     try:
         data = json.loads(re.sub(r"^```[a-z]*\s*|\s*```$", "", (text or "").strip()))
@@ -75,7 +84,8 @@ def parse(text):
         return {"kind": "other"}
 
     finding = data.get("finding")
-    if finding not in FINDING_KEYS and finding not in ("none_obvious", "unclear"):
+    allowed = scan_conditions.BY_SCAN.get(expected) or FINDING_KEYS
+    if finding not in allowed and finding not in ("none_obvious", "unclear"):
         finding = "unclear"
     confidence = data.get("confidence") if data.get("confidence") in CONFIDENCE else "low"
     quality = data.get("image_quality") if data.get("image_quality") in ("good", "fair", "poor") else "fair"
@@ -99,6 +109,9 @@ def parse(text):
     if not observations or FORBIDDEN.search(" ".join(observations + [result["why_unsure"]])):
         print("Scan image check: AI answer broke a safety rule; not shown.")
         return None
+    if expected in MODALITIES and modality in MODALITIES and modality != expected:
+        result["mismatch"] = (f"This looks like a {MODALITIES[modality]}, not a {MODALITIES[expected]}. "
+                              f"For the best reading, upload it in the {MODALITIES[modality]} box.")
     result.update(_headline(result))
     if finding in scan_conditions.CONDITIONS:
         result["condition"] = scan_conditions.card(finding)

@@ -1,4 +1,4 @@
-/* Scans and reports page: scan tabs and the report explainer. */
+/* Scan page: X-ray and MRI upload boxes, plus a paste-a-report explainer. */
 (function () {
     "use strict";
 
@@ -19,82 +19,10 @@
         return /^(https:\/\/medlineplus\.gov\/|\/disease\?q=)/.test(url || "") ? url : "#";
     }
 
-    /* ---- tabs ---- */
-    var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-scan-tab]"));
-    function select(id, focus) {
-        tabs.forEach(function (tab) {
-            var on = tab.getAttribute("data-scan-tab") === id;
-            tab.setAttribute("aria-selected", on ? "true" : "false");
-            tab.tabIndex = on ? 0 : -1;
-            if (on && focus) tab.focus();
-        });
-        document.querySelectorAll("[data-scan-panel]").forEach(function (panel) {
-            panel.hidden = panel.getAttribute("data-scan-panel") !== id;
-        });
-        try { history.replaceState(null, "", "?scan=" + encodeURIComponent(id)); } catch (e) { /* ignore */ }
-    }
-    tabs.forEach(function (tab, index) {
-        tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
-        tab.addEventListener("click", function () { select(tab.getAttribute("data-scan-tab")); });
-        tab.addEventListener("keydown", function (event) {
-            var step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-            if (!step) return;
-            event.preventDefault();
-            var next = tabs[(index + step + tabs.length) % tabs.length];
-            select(next.getAttribute("data-scan-tab"), true);
-        });
-    });
-
-    /* ---- report explainer ---- */
-    var form = document.getElementById("reportForm");
-    if (!form) return;
-    var textArea = document.getElementById("reportText");
-    var fileInput = document.getElementById("reportFile");
-    var fileLabel = document.getElementById("reportFileLabel");
-    var submit = document.getElementById("reportSubmit");
     var result = document.getElementById("reportResult");
     var status = document.getElementById("reportStatus");
-
-    var preview = document.getElementById("reportPreview");
-    var drop = document.getElementById("reportDrop");
-    var clearBtn = document.getElementById("reportClear");
-    var DEFAULT_LABEL = fileLabel.textContent;
-    var previewUrl = null;
-
-    function showFile() {
-        var file = fileInput.files && fileInput.files[0];
-        fileLabel.textContent = file ? file.name : DEFAULT_LABEL;
-        if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
-        if (file && /^image\//.test(file.type)) {
-            previewUrl = URL.createObjectURL(file);
-            preview.src = previewUrl;
-            preview.hidden = false;
-        } else {
-            preview.hidden = true;
-            preview.removeAttribute("src");
-        }
-        drop.classList.toggle("has-file", !!file);
-        clearBtn.hidden = !file;
-    }
-
-    function clearFile() {
-        fileInput.value = "";
-        showFile();
-    }
-
-    document.getElementById("reportSample").addEventListener("click", function () {
-        textArea.value = SAMPLE;
-        clearFile();
-        textArea.focus();
-    });
-    clearBtn.addEventListener("click", clearFile);
-    fileInput.addEventListener("change", showFile);
-    ["dragenter", "dragover"].forEach(function (name) {
-        drop.addEventListener(name, function () { drop.classList.add("drag"); });
-    });
-    ["dragleave", "drop"].forEach(function (name) {
-        drop.addEventListener(name, function () { drop.classList.remove("drag"); });
-    });
+    if (!result) return;
+    var currentPreview = "";
 
     function announce(message) { status.textContent = message; }
 
@@ -179,10 +107,11 @@
         var levels = { low: 1, medium: 2, high: 3 };
         var bars = "";
         for (var i = 1; i <= 3; i++) bars += '<span class="' + (i <= (levels[r.confidence] || 1) ? "on" : "") + '"></span>';
-        var html = '<article class="report-card image-check tone-' + esc(r.tone) + '">' +
+        var html = (r.mismatch ? '<p class="report-offline ic-mismatch"><span class="icon icon-info" aria-hidden="true"></span>' + esc(r.mismatch) + "</p>" : "") +
+            '<article class="report-card image-check tone-' + esc(r.tone) + '">' +
             '<p class="report-tag">' + esc(data.image_label) + "</p>" +
             '<div class="ic-top">' +
-            (preview.src && !preview.hidden ? '<img class="ic-thumb" src="' + esc(preview.src) + '" alt="Your uploaded scan">' : "") +
+            (currentPreview ? '<img class="ic-thumb" src="' + esc(currentPreview) + '" alt="Your uploaded scan">' : "") +
             '<div><p class="ic-kind">' + esc(r.modality_name) + (r.body_part ? " \u00b7 " + esc(r.body_part) : "") + "</p>" +
             '<h3 class="ic-headline">' + esc(r.headline) + "</h3>" +
             '<p class="ic-advice">' + esc(r.advice) + "</p>" +
@@ -193,7 +122,10 @@
             (r.why_unsure ? '<p class="ic-why"><span class="icon icon-info" aria-hidden="true"></span>' + esc(r.why_unsure) + "</p>" : "") +
             "</article>";
         if (r.condition) {
-            html += '<h3 class="report-sub">What to do next</h3>' + conditionCard(r.condition, true);
+            html += '<h3 class="report-sub">About this finding: what to do next</h3>' + conditionCard(r.condition, true);
+        } else if (r.finding === "none_obvious") {
+            html += '<p class="report-offline"><span class="icon icon-info" aria-hidden="true"></span>' +
+                "No condition card is shown because the AI did not point to one. Your doctor or radiologist reads the original images and can tell you what they show.</p>";
         }
         return html;
     }
@@ -227,44 +159,97 @@
         result.hidden = false;
     }
 
-    form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var file = fileInput.files && fileInput.files[0];
-        var text = textArea.value.trim();
-        if (!file && text.length < 10) {
-            result.hidden = false;
-            result.innerHTML = '<p class="report-offline">Paste the text of your report, or upload a photo or PDF of it.</p>';
-            announce("Paste the report text or upload a file.");
-            textArea.focus();
-            return;
-        }
-        var body = new FormData();
-        body.append("text", text);
-        if (file) body.append("file", file);
-        submit.disabled = true;
-        submit.lastChild.textContent = file ? "Checking\u2026 (can take 20 seconds)" : "Explaining\u2026";
-        announce("Explaining your report.");
-        fetch("/api/scan-report", { method: "POST", body: body })
+    function showMessage(message) {
+        result.hidden = false;
+        result.innerHTML = '<p class="report-offline">' + esc(message) + "</p>";
+        announce(message);
+    }
+
+    function send(body, button, busyText, idleText) {
+        button.disabled = true;
+        button.lastChild.textContent = busyText;
+        announce(busyText);
+        return fetch("/api/scan-report", { method: "POST", body: body })
             .then(function (response) { return response.json(); })
             .then(function (data) {
-                if (!data.success) {
-                    result.hidden = false;
-                    result.innerHTML = '<p class="report-offline">' + esc(data.message || "The report could not be read.") + "</p>";
-                    announce(data.message || "The report could not be read.");
-                    return;
-                }
+                if (!data.success) { showMessage(data.message || "The file could not be read."); return; }
                 render(data);
-                announce(data.kind === "scan_image" ? "Image check ready." : "Explanation ready. " + (data.terms ? data.terms.length : 0) + " report words explained.");
+                announce(data.kind === "scan_image" ? "Scan check ready." : "Explanation ready.");
                 result.scrollIntoView({ behavior: "smooth", block: "start" });
             })
-            .catch(function () {
-                result.hidden = false;
-                result.innerHTML = '<p class="report-offline">The explainer could not be reached. Check that Med Finder is running and try again.</p>';
-                announce("The explainer could not be reached.");
-            })
+            .catch(function () { showMessage("The checker could not be reached. Check that Med Finder is running and try again."); })
             .then(function () {
-                submit.disabled = false;
-                submit.lastChild.textContent = "Check and explain";
+                button.disabled = false;
+                button.lastChild.textContent = idleText;
             });
+    }
+
+    /* ---- one upload box per scan type ---- */
+    document.querySelectorAll("form[data-scan-type]").forEach(function (box) {
+        var type = box.getAttribute("data-scan-type");
+        var input = box.querySelector("[data-file]");
+        var label = box.querySelector("[data-file-label]");
+        var preview = box.querySelector("[data-preview]");
+        var drop = box.querySelector("[data-drop]");
+        var clear = box.querySelector("[data-clear]");
+        var button = box.querySelector("[data-submit]");
+        var defaultLabel = label.textContent;
+        var idleText = button.lastChild.textContent;
+        var url = null;
+
+        function show() {
+            var file = input.files && input.files[0];
+            label.textContent = file ? file.name : defaultLabel;
+            if (url) { URL.revokeObjectURL(url); url = null; }
+            if (file && /^image\//.test(file.type)) {
+                url = URL.createObjectURL(file);
+                preview.src = url;
+                preview.hidden = false;
+            } else {
+                preview.hidden = true;
+                preview.removeAttribute("src");
+            }
+            drop.classList.toggle("has-file", !!file);
+            clear.hidden = !file;
+        }
+        input.addEventListener("change", show);
+        clear.addEventListener("click", function () { input.value = ""; show(); });
+        ["dragenter", "dragover"].forEach(function (n) { drop.addEventListener(n, function () { drop.classList.add("drag"); }); });
+        ["dragleave", "drop"].forEach(function (n) { drop.addEventListener(n, function () { drop.classList.remove("drag"); }); });
+
+        box.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var file = input.files && input.files[0];
+            if (!file) {
+                showMessage("Add a photo of your " + (type === "mri" ? "MRI" : "X-ray") + " first.");
+                input.focus();
+                return;
+            }
+            currentPreview = url || "";
+            var body = new FormData();
+            body.append("file", file);
+            body.append("scan_type", type);
+            send(body, button, "Checking… (can take 20 seconds)", idleText);
+        });
     });
+
+    /* ---- paste a written report ---- */
+    var form = document.getElementById("reportForm");
+    if (form) {
+        var textArea = document.getElementById("reportText");
+        var submit = document.getElementById("reportSubmit");
+        document.getElementById("reportSample").addEventListener("click", function () {
+            textArea.value = SAMPLE;
+            textArea.focus();
+        });
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var text = textArea.value.trim();
+            if (text.length < 10) { showMessage("Paste the text of your report first."); textArea.focus(); return; }
+            currentPreview = "";
+            var body = new FormData();
+            body.append("text", text);
+            send(body, submit, "Explaining…", "Explain report");
+        });
+    }
 })();

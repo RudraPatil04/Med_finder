@@ -89,12 +89,21 @@ def disease_page():
 @app.route("/mri")
 @app.route("/scan-reports")
 def scans_page():
-    """MRI, CT, X-ray and ultrasound guide, plus the scan report explainer."""
+    """Simple X-ray and MRI upload page, plus a paste-a-report explainer."""
     from backend.report_explainer import ai_enabled
     from backend.scan_guide import get_guide
 
-    return render_template("scan_guide.html", guide=get_guide(), ai_reports=ai_enabled(),
-                           active_scan=request.args.get("scan", "mri"))
+    looks_for = {
+        "xray": "Looks for signs of a broken or cracked bone, and lung problems: pneumonia, TB, "
+                "fluid around the lung, collapsed lung, a spot in the lung. Also joint wear.",
+        "mri": "Looks for signs of a slipped disc, narrowing of the spinal canal, knee ligament tear, "
+               "multiple sclerosis, brain tumour or stroke.",
+    }
+    boxes = [
+        {"id": "xray", "title": "X-ray", "short": "X-ray", "icon": "icon-zap", "looks_for": looks_for["xray"]},
+        {"id": "mri", "title": "MRI scan", "short": "MRI", "icon": "icon-activity", "looks_for": looks_for["mri"]},
+    ]
+    return render_template("scan_guide.html", guide=get_guide(), ai_reports=ai_enabled(), upload_boxes=boxes)
 
 
 @app.route("/assistant")

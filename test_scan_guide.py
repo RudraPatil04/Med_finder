@@ -6,7 +6,7 @@ import os
 import unittest
 from unittest import mock
 
-from backend import ocr_service, report_explainer, scan_guide
+from backend import ocr_service, report_explainer, scan_guide, scan_image
 
 REPORT = ("MRI LUMBAR SPINE. Findings: L4-L5 diffuse disc bulge indenting the thecal sac with mild "
           "bilateral foraminal narrowing. No evidence of spinal stenosis. L5-S1 herniated disc. "
@@ -229,12 +229,41 @@ class ScanImageTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertIn("needs a Gemini key", result["message"])
 
-    def test_every_tab_has_four_sourced_condition_cards(self):
+    def test_every_scan_has_sourced_condition_cards(self):
         for scan in scan_guide.get_guide()["scans"]:
-            self.assertEqual(len(scan["conditions"]), 4, scan["id"])
+            self.assertGreaterEqual(len(scan["conditions"]), 4, scan["id"])
             for c in scan["conditions"]:
                 self.assertTrue(c["url"].startswith("https://medlineplus.gov/"))
                 self.assertTrue(c["treatment"] and c["precautions"] and c["urgent"])
+
+    def test_xray_box_offers_lung_findings_and_mri_box_does_not(self):
+        def finding_line(text):
+            return next(line for line in text.splitlines() if line.startswith('"finding"'))
+        xray, mri = finding_line(scan_image.prompt("xray")), finding_line(scan_image.prompt("mri"))
+        for key in ("pneumonia", "tuberculosis", "pleural_effusion", "collapsed_lung", "lung_mass", "fracture"):
+            self.assertIn(f'"{key}"', xray)
+            self.assertNotIn(f'"{key}"', mri)
+        self.assertIn('"herniated_disk"', mri)
+
+    def test_finding_outside_the_box_list_becomes_unclear(self):
+        answer = dict(FRACTURE_IMAGE, finding="herniated_disk", fracture_type="")
+        with mock.patch("requests.post", return_value=gemini_response(answer)):
+            check = report_explainer.explain("", [self.image], expected="xray")["image_check"]
+        self.assertEqual(check["finding"], "unclear")
+        self.assertNotIn("condition", check)
+
+    def test_lung_finding_in_xray_box_gets_its_card(self):
+        answer = dict(FRACTURE_IMAGE, finding="pleural_effusion", fracture_type="", body_part="chest")
+        with mock.patch("requests.post", return_value=gemini_response(answer)):
+            check = report_explainer.explain("", [self.image], expected="xray")["image_check"]
+        self.assertEqual(check["condition"]["key"], "pleural_effusion")
+        self.assertIn("may see signs", check["headline"])
+
+    def test_mri_uploaded_in_xray_box_says_so(self):
+        answer = dict(FRACTURE_IMAGE, modality="mri")
+        with mock.patch("requests.post", return_value=gemini_response(answer)):
+            check = report_explainer.explain("", [self.image], expected="xray")["image_check"]
+        self.assertIn("upload it in the MRI scan box", check["mismatch"])
 
 
 class LiveCheckFixTests(unittest.TestCase):
@@ -265,14 +294,23 @@ class RouteTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def test_page_renders_with_nav_entry_and_sources(self):
+    def test_page_has_only_xray_and_mri_upload_boxes(self):
         html = self.client.get("/scans").get_data(as_text=True)
         self.assertIn('href="/scans"', html)
-        self.assertIn("Check my scan or report", html)
-        self.assertIn("cond-card", html)
-        self.assertIn("medlineplus.gov/ency/article/007352.htm", html)
+        self.assertIn('data-scan-type="xray"', html)
+        self.assertIn('data-scan-type="mri"', html)
+        self.assertEqual(html.count("data-scan-type="), 2)
+        self.assertNotIn("Ultrasound", html)
+        self.assertNotIn("CT scan", html)
         self.assertIn("not a diagnosis", html)
+        self.assertIn('id="reportText"', html)
         self.assertEqual(self.client.get("/mri").status_code, 200)
+
+    def test_upload_sends_scan_type_to_the_checker(self):
+        upload = {"file": (io.BytesIO(REPORT.encode()), "report.txt"), "scan_type": "mri"}
+        with mock.patch.object(report_explainer, "explain", wraps=report_explainer.explain) as explain:
+            self.client.post("/api/scan-report", data=upload, content_type="multipart/form-data")
+        self.assertEqual(explain.call_args.args[2], "mri")
 
     def test_report_api_text_and_validation(self):
         data = self.client.post("/api/scan-report", json={"text": REPORT}).get_json()

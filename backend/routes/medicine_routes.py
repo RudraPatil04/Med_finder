@@ -469,4 +469,6 @@ def scan_report_api():
     if not text.strip() and not images:
         return jsonify({"success": False,
                         "message": "Paste the text of your report or upload a photo or PDF of it."}), 400
-    return jsonify(report_explainer.explain(text, images))
+    expected = request.form.get("scan_type") if not request.is_json else None
+    expected = expected if expected in ("xray", "mri") else None
+    return jsonify(report_explainer.explain(text, images, expected))

@@ -219,11 +219,67 @@ CONDITIONS = {
     },
 }
 
+CONDITIONS.update({
+    "pleural_effusion": {
+        "name": "Fluid around the lung (pleural effusion)",
+        "scans": ["xray"],
+        "icon": "icon-droplet",
+        "summary": "Extra fluid collects between the layers of tissue around the lung. The most common cause is heart failure; "
+                   "infections and other lung diseases can also cause it.",
+        "on_scan": "A chest X-ray may show a white area at the bottom of the lung with a curved upper edge, "
+                   "where the dark air space should be.",
+        "symptoms": ["Shortness of breath", "Chest pain, especially when breathing in", "Cough"],
+        "treatment": ["Treating the cause (for example heart failure or an infection)",
+                      "Removing the fluid with a needle or tube when needed"],
+        "precautions": ["See a doctor soon so the cause can be found", "Note any fever, swelling of the legs or weight gain"],
+        "urgent": ["Severe breathlessness or chest pain"],
+        "topic": "Pleural Disorders", "url": "https://medlineplus.gov/pleuraldisorders.html",
+    },
+    "collapsed_lung": {
+        "name": "Collapsed lung (pneumothorax or atelectasis)",
+        "scans": ["xray"],
+        "icon": "icon-wind",
+        "summary": "Air leaks into the space around the lung (pneumothorax), or part of the lung does not fill with air (atelectasis).",
+        "on_scan": "A chest X-ray can show it: an edge of lung with no lung markings beyond it, or a part of the lung that looks "
+                   "smaller and whiter.",
+        "symptoms": ["Sudden shortness of breath", "Fast heart rate", "Chest pain", "No symptoms if a small area is affected"],
+        "treatment": ["Depends on the cause and size; a large collapse may need a tube to remove the air"],
+        "precautions": ["Do not fly or dive until a doctor says it is safe"],
+        "urgent": ["Sudden or worsening breathlessness or chest pain"],
+        "topic": "Collapsed Lung", "url": "https://medlineplus.gov/collapsedlung.html",
+    },
+    "lung_mass": {
+        "name": "Spot or mass in the lung (nodule)",
+        "scans": ["xray"],
+        "icon": "icon-alert-circle",
+        "summary": "A round spot in the lung. Many are harmless (old infection or scars); some are lung cancer, which is sometimes "
+                   "first found on a chest X-ray done for another reason.",
+        "on_scan": "A chest X-ray may show a round white spot. A chest CT, and sometimes a biopsy, is needed to tell what it is.",
+        "symptoms": ["Often none", "A cough that does not go away or gets worse", "Coughing up blood", "Weight loss for no known reason"],
+        "treatment": ["Decided by specialists after a CT and other tests; harmless spots are often just watched with repeat scans"],
+        "precautions": ["Do not ignore it: book the follow-up test your doctor advises", "Stop smoking"],
+        "urgent": ["Coughing up blood", "Severe breathlessness"],
+        "topic": "Lung Cancer", "url": "https://medlineplus.gov/lungcancer.html",
+    },
+    "spinal_stenosis": {
+        "name": "Narrowing of the spinal canal (spinal stenosis)",
+        "scans": ["mri"],
+        "icon": "icon-activity",
+        "summary": "The spinal canal narrows and puts pressure on the nerves or spinal cord, mostly in people over 50.",
+        "on_scan": "An MRI shows the narrowed canal and which nerves are pressed.",
+        "symptoms": ["Neck or back pain", "Numbness, weakness, cramping or pain in the arms or legs", "Pain going down the leg"],
+        "treatment": ["Medicines a doctor recommends, physical therapy, braces, and sometimes surgery"],
+        "precautions": ["Stay active within comfort; ask before starting exercises"],
+        "urgent": ["Loss of bladder or bowel control", "Weakness in the legs that is getting worse"],
+        "topic": "Spinal Stenosis", "url": "https://medlineplus.gov/spinalstenosis.html",
+    },
+})
+
 # Order of cards on each scan tab.
 BY_SCAN = {
-    "xray": ["fracture", "pneumonia", "tuberculosis", "osteoarthritis"],
+    "xray": ["fracture", "pneumonia", "tuberculosis", "pleural_effusion", "collapsed_lung", "lung_mass", "osteoarthritis"],
     "ct": ["stroke", "head_injury", "kidney_stone", "appendicitis"],
-    "mri": ["herniated_disk", "knee_ligament", "multiple_sclerosis", "brain_tumor"],
+    "mri": ["herniated_disk", "spinal_stenosis", "knee_ligament", "multiple_sclerosis", "brain_tumor", "stroke"],
     "ultrasound": ["gallstones", "kidney_stone", "uterine_fibroids", "ovarian_cyst"],
 }
 

@@ -231,7 +231,7 @@ def _conditions_for(topics, terms=None):
     return [scan_conditions.card(k) for k in keys[:3]]
 
 
-def explain(text="", images=None):
+def explain(text="", images=None, expected=None):
     """The full explanation for a report given as text and/or images.
 
     An uploaded picture is first checked by the AI: a written report is transcribed and
@@ -247,7 +247,7 @@ def explain(text="", images=None):
         parts = [_image_part(image) for image in images[:3]]
         parts.append({"text": "Check the picture above."})
         try:
-            checked = scan_image.parse(_post(parts, deadline, scan_image.prompt()))
+            checked = scan_image.parse(_post(parts, deadline, scan_image.prompt(expected)), expected)
         except Exception as error:
             print(f"Scan image check: AI unavailable ({error})")
             checked = None
