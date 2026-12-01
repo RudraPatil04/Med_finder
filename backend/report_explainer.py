@@ -75,7 +75,7 @@ def _post(parts, deadline, system_prompt=None):
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt or PROMPT}]},
         "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 1500,
+        "generationConfig": {"temperature": 0, "maxOutputTokens": 4096,
                              "responseMimeType": "application/json"},
     }
     failures = []

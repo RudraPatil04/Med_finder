@@ -175,6 +175,7 @@
             var when = [m.dose_plain || m.dose, m.timing, m.how_often, m.duration ? "for " + m.duration : ""].filter(Boolean);
             return '<li class="rx-med"><a class="rx-name" href="' + safeUrl(m.search_url) + '">' + esc(m.name) +
                 ' <span class="icon icon-search" aria-hidden="true"></span></a>' +
+                (m.name_unclear ? ' <span class="rx-small">(name unclear in the photo: check the paper)</span>' : "") +
                 (m.composition ? '<p class="rx-comp">' + esc(m.composition) + "</p>" : "") +
                 (when.length ? '<p class="rx-when"><strong>How to take:</strong> ' + esc(when.join(", ")) +
                     (m.dose_plain && m.dose ? ' <span class="rx-small">(written “' + esc(m.dose) + "”)</span>" : "") + "</p>" : "") +

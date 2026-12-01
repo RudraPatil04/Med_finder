@@ -557,6 +557,13 @@ class PrescriptionTests(ScanImageTests.__bases__[0]):
         self.assertEqual(vitals["SpO2"]["tone"], "urgent")
         self.assertIn("Overweight", vitals["BMI"]["status"])
 
+    def test_misread_names_flagged_and_junk_rows_dropped(self):
+        meds = [dict(PRESCRIPTION["medicines"][0], name="Tonof\u30ed\u30f3tard Syrup"), {"name": "Ten"},
+                {"name": "Xy", "dose": "1-0-0"}]
+        p = self.explain(dict(PRESCRIPTION, medicines=meds))["prescription"]
+        self.assertEqual([m["name"] for m in p["medicines"]], ["Toneftard Syrup".replace("e", "o", 1)])
+        self.assertTrue(p["medicines"][0]["name_unclear"])
+
     def test_prescription_with_no_medicines_is_other(self):
         result = self.explain(dict(PRESCRIPTION, medicines=[]))
         self.assertFalse(result["success"])

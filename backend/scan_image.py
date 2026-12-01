@@ -146,6 +146,11 @@ def _pairs(items, first, second, limit=8):
     return rows[:limit]
 
 
+def _medicine_name(name):
+    """Keep Latin letters, digits and dose punctuation; drop stray characters a misread adds."""
+    return " ".join(re.sub(r"[^A-Za-z0-9 .,/()%+\-]", "", name).split())
+
+
 def _prescription(data):
     """Medicines, vitals, advice and notes copied from a prescription photo; cleaned and capped."""
     medicines = []
@@ -154,7 +159,11 @@ def _prescription(data):
             continue
         row = {key: _clean(item.get(key), limit) for key, limit in PRESCRIPTION_FIELDS}
         row["general_use"] = _safe(row["general_use"])
-        if row["name"]:
+        clean = _medicine_name(row["name"])
+        row["name_unclear"] = clean != " ".join(row["name"].split())
+        row["name"] = clean
+        has_detail = any(row[k] for k in ("composition", "dose", "timing", "how_often", "duration"))
+        if len(re.sub(r"[^A-Za-z]", "", row["name"])) >= 3 and has_detail:
             medicines.append(row)
     if not medicines:
         return {"kind": "other"}
