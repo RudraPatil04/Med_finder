@@ -1,5 +1,14 @@
 # MED FINDER
 
+> **New here? Read [GUIDE.md](GUIDE.md).** It covers everything from A to Z: setup on
+> Windows/Mac/Linux (Python **3.12**), how to get the database (not in git), API keys,
+> every page, how search and alternatives work, tests and evals, and how the public copy
+> at https://medfinder-6yjv.onrender.com was deployed.
+>
+> Quick start: `git clone https://github.com/RudraPatil04/Med_finder.git`, create a
+> Python 3.12 venv, `pip install -r requirements.txt`, put `medfinder.db` in `database/`,
+> then run `python -m backend.app` and open http://127.0.0.1:5000.
+
 ## Medicine matching and price comparisons
 
 Medicine alternatives are only returned when the database can verify the same
@@ -15,8 +24,10 @@ and external search prices are not fetched by default.
 
 ## Existing database setup
 
-The current `database/medfinder.db` has been migrated without dropping medicine
-records. For a fresh checkout or after restoring an older database, run:
+(Older note. For a fresh checkout, get the ready-made database as described in
+[GUIDE.md](GUIDE.md#3-getting-the-medicine-database) instead.) The current
+`database/medfinder.db` has been migrated without dropping medicine records. After
+restoring a much older database, run:
 
 ```powershell
 python migrate_medicine_quality.py
