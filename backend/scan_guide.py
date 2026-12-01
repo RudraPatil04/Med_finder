@@ -362,7 +362,9 @@ def get_guide():
             part = dict(part)
             part["topic_links"] = _topic_links(part.get("topics") or [])
             parts.append(part)
-        scans.append(dict(scan, body_parts=parts))
+        from backend.scan_conditions import cards_for
+
+        scans.append(dict(scan, body_parts=parts, conditions=cards_for(scan["id"])))
     return {
         "scans": scans,
         "next_steps": NEXT_STEPS,

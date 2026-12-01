@@ -22,7 +22,7 @@ import os
 import re
 import time
 
-from backend import ocr_service, scan_guide
+from backend import ocr_service, scan_conditions, scan_guide, scan_image
 
 AI_FLAG = "MEDFINDER_AI_REPORTS"
 AI_TIMEOUT_SECONDS = 35.0
@@ -68,12 +68,12 @@ def _models():
     return ([preferred] if preferred else []) + [m for m in REPORT_MODELS if m != preferred]
 
 
-def _post(parts, deadline):
+def _post(parts, deadline, system_prompt=None):
     """One JSON answer from Gemini, trying each key and model until the deadline."""
     import requests
 
     payload = {
-        "systemInstruction": {"parts": [{"text": PROMPT}]},
+        "systemInstruction": {"parts": [{"text": system_prompt or PROMPT}]},
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {"temperature": 0.1, "maxOutputTokens": 1500,
                              "responseMimeType": "application/json"},
@@ -202,18 +202,77 @@ def read_upload(file_storage):
     return "", [], "Please upload a JPG, PNG or PDF of the report, or paste the text."
 
 
+def _conditions_for(topics, ai=None):
+    """Condition cards for conditions the report names as present (not after "no ...")."""
+    keys = []
+    for topic in topics or []:
+        key = scan_conditions.TOPIC_TO_KEY.get(topic["name"])
+        if key and not topic.get("not_seen") and key not in keys:
+            keys.append(key)
+    return [scan_conditions.card(k) for k in keys[:3]]
+
+
 def explain(text="", images=None):
-    """The full explanation for a report given as text and/or page images."""
+    """The full explanation for a report given as text and/or images.
+
+    An uploaded picture is first checked by the AI: a written report is transcribed and
+    explained; a scan image (X-ray, CT, MRI, ultrasound) gets the image check instead."""
     images = images or []
     text = (text or "").strip()[:MAX_REPORT_CHARS]
     result = {"success": True, "disclaimer": scan_guide.DISCLAIMER, "urgent_note": scan_guide.URGENT_NOTE,
               "ai": None, "ai_status": "off", "read_by": "pasted text" if text else None}
+    use_ai = ai_enabled()
+    deadline = time.monotonic() + AI_TIMEOUT_SECONDS
 
-    if ai_enabled() and (text or images):
+    if use_ai and images and not text:
         parts = [_image_part(image) for image in images[:3]]
-        parts.append({"text": ("Report text:\n" + text) if text else "The report is in the image(s) above."})
+        parts.append({"text": "Check the picture above."})
         try:
-            answer = parse_ai_answer(_post(parts, time.monotonic() + AI_TIMEOUT_SECONDS))
+            checked = scan_image.parse(_post(parts, deadline, scan_image.prompt()))
+        except Exception as error:
+            print(f"Scan image check: AI unavailable ({error})")
+            checked = None
+        if checked is None:
+            result["ai_status"] = "unavailable"
+        elif checked["kind"] == "scan_image":
+            result.update(kind="scan_image", ai_status="ok", image_check=checked,
+                          image_label=("AI aid from Gemini, not a diagnosis. No model was trained for this; "
+                                       "it can miss problems or see ones that are not there."))
+            return result
+        elif checked["kind"] == "report" and len(checked["report_text"].strip()) >= MIN_REPORT_CHARS:
+            text = checked["report_text"].strip()[:MAX_REPORT_CHARS]
+            result["read_by"] = "Gemini AI"
+        elif checked["kind"] == "other":
+            result.update(success=False, ai_status="not_a_report", message=(
+                "This picture does not look like a scan or a scan report. Upload a photo of the X-ray, CT, MRI "
+                "or ultrasound image, or of the written report."))
+            return result
+
+    if images and not text:
+        try:
+            text = _local_ocr(images).strip()[:MAX_REPORT_CHARS]
+            result["read_by"] = "local OCR (Tesseract)"
+        except Exception as error:
+            print(f"Report explainer: local OCR failed ({error})")
+
+    if len(text) < MIN_REPORT_CHARS:
+        if images and not use_ai:
+            message = ("No report text was found in this picture. If it is a picture of the scan itself (X-ray, CT, MRI "
+                       "or ultrasound), the AI image check needs a Gemini key and an internet connection. "
+                       "For a written report, paste the text or upload a clearer, straight photo.")
+        elif images and result["ai_status"] == "unavailable":
+            message = ("The AI could not be reached to read this picture, and no report text was found in it. "
+                       "Please try again in a minute, or paste the report text.")
+        else:
+            message = ("The report text could not be read. Please paste the text of the report, "
+                       "or upload a clearer, straight photo of the printed page.")
+        result.update(success=False, message=message)
+        return result
+
+    result["kind"] = "report"
+    if use_ai:
+        try:
+            answer = parse_ai_answer(_post([{"text": "Report text:\n" + text}], deadline))
         except Exception as error:
             print(f"Report explainer: AI unavailable ({error})")
             answer = None
@@ -223,28 +282,13 @@ def explain(text="", images=None):
             result["ai_status"] = "not_a_report"
         else:
             result["ai_status"] = "ok"
-            if images and not text and answer.get("report_text"):
-                text = answer["report_text"].strip()
-                result["read_by"] = "Gemini AI"
             answer.pop("report_text", None)
             answer["label"] = AI_LABEL
             result["ai"] = answer
 
-    if images and not text:
-        try:
-            text = _local_ocr(images).strip()[:MAX_REPORT_CHARS]
-            result["read_by"] = "local OCR (Tesseract)"
-        except Exception as error:
-            print(f"Report explainer: local OCR failed ({error})")
-
-    if len(text) < MIN_REPORT_CHARS and result["ai"] is None:
-        result.update(success=False, message=(
-            "The report text could not be read. Please paste the text of the report, "
-            "or upload a clearer, straight photo of the printed page."))
-        return result
-
     result["report_text"] = text
     result.update(scan_guide.offline_explanation(text))
+    result["conditions"] = _conditions_for(result.get("topics"))
     if result["ai"] is None:
         result["offline_message"] = (
             "AI explanation is not available right now, so only the built-in word list is shown below."

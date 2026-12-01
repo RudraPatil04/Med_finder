@@ -155,6 +155,88 @@ class ExplainTests(unittest.TestCase):
         self.assertIn("paste the text", result["message"])
 
 
+FRACTURE_IMAGE = {
+    "kind": "scan_image", "report_text": "", "modality": "xray", "body_part": "left wrist",
+    "image_quality": "fair", "finding": "fracture", "fracture_type": "hairline_or_crack", "confidence": "high",
+    "observations": ["There appears to be a thin dark line across the lower end of the forearm bone."],
+    "why_unsure": "Only one view and a photo of a screen.",
+}
+
+
+class ScanImageTests(unittest.TestCase):
+    def setUp(self):
+        from PIL import Image
+
+        ocr_service._gemini_rest_until.clear()
+        env = {name: "" for name in ocr_service.GEMINI_KEY_VARIABLES}
+        env.update({report_explainer.AI_FLAG: "", "GEMINI_REPORT_MODEL": "", "GEMINI_API_KEY": "test-key"})
+        p = mock.patch.dict(os.environ, env)
+        p.start()
+        self.addCleanup(p.stop)
+        self.image = Image.new("RGB", (60, 60), "black")
+
+    def test_xray_fracture_gets_fixed_headline_and_fracture_card(self):
+        with mock.patch("requests.post", return_value=gemini_response(FRACTURE_IMAGE)) as post:
+            result = report_explainer.explain("", [self.image])
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(result["kind"], "scan_image")
+        check = result["image_check"]
+        self.assertIn("possible hairline crack", check["headline"])
+        self.assertEqual(check["condition"]["key"], "fracture")
+        self.assertIn("not a diagnosis", result["image_label"])
+        self.assertTrue(check["condition"]["precautions"] and check["condition"]["treatment"])
+
+    def test_poor_photo_never_reports_high_confidence(self):
+        answer = dict(FRACTURE_IMAGE, image_quality="poor")
+        with mock.patch("requests.post", return_value=gemini_response(answer)):
+            check = report_explainer.explain("", [self.image])["image_check"]
+        self.assertEqual(check["confidence"], "medium")
+
+    def test_no_obvious_finding_is_never_called_normal(self):
+        answer = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="")
+        with mock.patch("requests.post", return_value=gemini_response(answer)):
+            check = report_explainer.explain("", [self.image])["image_check"]
+        self.assertIn("does not mean the scan is normal", check["advice"])
+        self.assertNotIn("condition", check)
+
+    def test_unsafe_image_answer_is_dropped(self):
+        for bad in ("The bone is normal.", "You have a fracture.", "There is definitely a break."):
+            answer = dict(FRACTURE_IMAGE, observations=[bad])
+            with mock.patch("requests.post", return_value=gemini_response(answer)):
+                result = report_explainer.explain("", [self.image])
+            self.assertNotEqual(result.get("kind"), "scan_image", bad)
+
+    def test_unknown_finding_becomes_unclear(self):
+        answer = dict(FRACTURE_IMAGE, finding="cancer", fracture_type="")
+        with mock.patch("requests.post", return_value=gemini_response(answer)):
+            check = report_explainer.explain("", [self.image])["image_check"]
+        self.assertEqual(check["finding"], "unclear")
+
+    def test_photo_of_written_report_is_transcribed_then_explained(self):
+        answers = [gemini_response({"kind": "report", "report_text": REPORT}), gemini_response(GOOD_AI)]
+        with mock.patch("requests.post", side_effect=answers) as post:
+            result = report_explainer.explain("", [self.image])
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(result["kind"], "report")
+        self.assertEqual(result["read_by"], "Gemini AI")
+        self.assertEqual(result["ai_status"], "ok")
+        self.assertIn("Herniated Disk", [c["topic"] for c in result["conditions"]])
+
+    def test_without_ai_a_scan_picture_says_ai_is_needed(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}), \
+                mock.patch.object(report_explainer, "_local_ocr", return_value=""):
+            result = report_explainer.explain("", [self.image])
+        self.assertFalse(result["success"])
+        self.assertIn("needs a Gemini key", result["message"])
+
+    def test_every_tab_has_four_sourced_condition_cards(self):
+        for scan in scan_guide.get_guide()["scans"]:
+            self.assertEqual(len(scan["conditions"]), 4, scan["id"])
+            for c in scan["conditions"]:
+                self.assertTrue(c["url"].startswith("https://medlineplus.gov/"))
+                self.assertTrue(c["treatment"] and c["precautions"] and c["urgent"])
+
+
 class RouteTests(unittest.TestCase):
     def setUp(self):
         from backend.app import app
@@ -168,7 +250,8 @@ class RouteTests(unittest.TestCase):
     def test_page_renders_with_nav_entry_and_sources(self):
         html = self.client.get("/scans").get_data(as_text=True)
         self.assertIn('href="/scans"', html)
-        self.assertIn("Explain my scan report", html)
+        self.assertIn("Check my scan or report", html)
+        self.assertIn("cond-card", html)
         self.assertIn("medlineplus.gov/ency/article/007352.htm", html)
         self.assertIn("not a diagnosis", html)
         self.assertEqual(self.client.get("/mri").status_code, 200)

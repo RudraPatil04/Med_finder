@@ -1,0 +1,26 @@
+{% macro condition_card(c, open=false) %}
+<article class="cond-card">
+    <header class="cond-head">
+        <span class="cond-icon"><span class="icon {{ c.icon }}" aria-hidden="true"></span></span>
+        <div>
+            <h4>{{ c.name }}</h4>
+            <p>{{ c.summary }}</p>
+        </div>
+    </header>
+    <p class="cond-onscan"><span class="cond-label">On the scan</span>{{ c.on_scan }}</p>
+    <details class="cond-more" {% if open %}open{% endif %}>
+        <summary>Symptoms, treatment and precautions</summary>
+        <div class="cond-grid">
+            <section class="cond-block"><h5><span class="icon icon-thermometer" aria-hidden="true"></span>Common symptoms</h5>
+                <ul>{% for i in c.symptoms %}<li>{{ i }}</li>{% endfor %}</ul></section>
+            <section class="cond-block treat"><h5><span class="icon icon-stethoscope" aria-hidden="true"></span>How doctors treat it</h5>
+                <ul>{% for i in c.treatment %}<li>{{ i }}</li>{% endfor %}</ul></section>
+            <section class="cond-block care"><h5><span class="icon icon-shield" aria-hidden="true"></span>Precautions and what to do</h5>
+                <ul>{% for i in c.precautions %}<li>{{ i }}</li>{% endfor %}</ul></section>
+            <section class="cond-block urgent"><h5><span class="icon icon-alert-circle" aria-hidden="true"></span>Get urgent care (112) if</h5>
+                <ul>{% for i in c.urgent %}<li>{{ i }}</li>{% endfor %}</ul></section>
+        </div>
+    </details>
+    <p class="cond-source">Source: <a href="{{ c.url }}" target="_blank" rel="noopener">MedlinePlus: {{ c.topic }}</a>{% if c.extra_source %} and <a href="{{ c.extra_source.url }}" target="_blank" rel="noopener">{{ c.extra_source.title }}</a>{% endif %}. <a href="{{ c.disease_url }}">Full guide</a></p>
+</article>
+{% endmacro %}

@@ -1,0 +1,125 @@
+"""
+AI check of an uploaded picture: is it a written scan report, or a scan image (X-ray, CT, MRI,
+ultrasound)? For a scan image, Gemini (free AI Studio key, same as the prescription scanner)
+describes what it sees and picks at most one possible finding from a fixed list, with a
+confidence. The page then shows the matching sourced condition card (what to do, treatment,
+precautions, when to get urgent care).
+
+This is an AI aid, not a diagnosis:
+- No model is trained here. Gemini is a general vision model, not a certified medical device,
+  and a photo of a film or screen loses detail. A thin (hairline) crack can be missed, and
+  something harmless can look like a break.
+- "No obvious finding" is never shown as "normal": the page says the AI did not spot one and
+  that only a doctor reading the original images can rule it out.
+- Answers that diagnose, reassure, predict or name a medicine or dose are dropped.
+"""
+
+import json
+import re
+
+from backend import scan_conditions
+
+MODALITIES = {"xray": "X-ray", "ct": "CT scan", "mri": "MRI scan", "ultrasound": "Ultrasound"}
+FINDING_KEYS = sorted(scan_conditions.CONDITIONS)
+CONFIDENCE = ("low", "medium", "high")
+FRACTURE_TYPES = ("complete_or_displaced", "hairline_or_crack", "unclear")
+
+PROMPT = """You look at ONE uploaded picture for a medicine information website in India. You are an assistant, not a doctor, and your answer is shown with a clear "not a diagnosis" warning.
+First decide what the picture is:
+- "report": a photo or scan of a WRITTEN radiology report (mostly text).
+- "scan_image": a medical image itself (X-ray film or screen, CT, MRI or ultrasound picture).
+- "other": anything else.
+Return ONLY a JSON object with these keys:
+"kind": "report", "scan_image" or "other".
+"report_text": for "report" only, a faithful transcription of the report text, leaving out names, phone numbers, ID numbers and addresses. Else "".
+For "scan_image" also fill:
+"modality": one of "xray", "ct", "mri", "ultrasound", or "unknown".
+"body_part": short plain name, for example "left wrist", "chest", "knee", "brain".
+"image_quality": "good", "fair" or "poor" (poor if blurred, cropped, glare, or a photo of a screen at an angle).
+"finding": exactly one of %s, or "none_obvious" if you see no clear abnormality, or "unclear" if you cannot judge.
+"fracture_type": only when finding is "fracture": "complete_or_displaced", "hairline_or_crack" or "unclear". Else "".
+"confidence": "low", "medium" or "high" for the finding. Use "low" unless the sign is very clear. A photo of a film or screen should rarely be "high".
+"observations": 2 to 4 short plain sentences describing what is visible and where (for example "There appears to be a thin dark line across the lower end of the forearm bone near the wrist."). Describe, do not conclude. Use words like "appears" and "may".
+"why_unsure": one sentence on what limits this reading (image quality, view, missing other views, etc.).
+Rules you must always follow:
+- Never say the person has a condition, never say the image is normal or that nothing is wrong, never predict outcomes.
+- Never name a medicine, dose or specific treatment.
+- Plain text only inside strings."""
+
+FORBIDDEN = re.compile(
+    r"\b(you have|you are suffering|you suffer|diagnos(?:is|ed) (?:is|with)|prognosis|is normal|"
+    r"nothing (?:is )?wrong|nothing to worry|not serious|no need to see|definitely|certainly|"
+    r"rules? out|take (?:a |an )?(?:tablet|medicine|painkiller)|\d+(?:\.\d+)?\s*(?:mg|mcg|ml)\b)", re.I)
+
+
+def prompt():
+    return PROMPT % ", ".join(f'"{k}"' for k in FINDING_KEYS)
+
+
+def _clean(value, limit):
+    return " ".join(str(value or "").split())[:limit]
+
+
+def parse(text):
+    """{"kind": ...} plus checked fields, or None when the answer is unusable or breaks a rule."""
+    try:
+        data = json.loads(re.sub(r"^```[a-z]*\s*|\s*```$", "", (text or "").strip()))
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    kind = data.get("kind")
+    if kind == "report":
+        return {"kind": "report", "report_text": str(data.get("report_text") or "")[:6000]}
+    if kind != "scan_image":
+        return {"kind": "other"}
+
+    finding = data.get("finding")
+    if finding not in FINDING_KEYS and finding not in ("none_obvious", "unclear"):
+        finding = "unclear"
+    confidence = data.get("confidence") if data.get("confidence") in CONFIDENCE else "low"
+    quality = data.get("image_quality") if data.get("image_quality") in ("good", "fair", "poor") else "fair"
+    if quality == "poor" and confidence == "high":
+        confidence = "medium"
+    modality = data.get("modality") if data.get("modality") in MODALITIES else "unknown"
+    observations = [_clean(o, 240) for o in (data.get("observations") or []) if str(o).strip()][:4]
+    result = {
+        "kind": "scan_image",
+        "modality": modality,
+        "modality_name": MODALITIES.get(modality, "Scan image"),
+        "body_part": _clean(data.get("body_part"), 60),
+        "image_quality": quality,
+        "finding": finding,
+        "fracture_type": (data.get("fracture_type") if finding == "fracture"
+                          and data.get("fracture_type") in FRACTURE_TYPES else ""),
+        "confidence": confidence,
+        "observations": observations,
+        "why_unsure": _clean(data.get("why_unsure"), 240),
+    }
+    if not observations or FORBIDDEN.search(" ".join(observations + [result["why_unsure"]])):
+        print("Scan image check: AI answer broke a safety rule; not shown.")
+        return None
+    result.update(_headline(result))
+    if finding in scan_conditions.CONDITIONS:
+        result["condition"] = scan_conditions.card(finding)
+    return result
+
+
+def _headline(r):
+    """The status line the page shows. Wording is fixed here, never taken from the AI."""
+    where = f" in the {r['body_part']}" if r["body_part"] else ""
+    if r["finding"] == "fracture":
+        kind = {"complete_or_displaced": "a possible break",
+                "hairline_or_crack": "a possible hairline crack"}.get(r["fracture_type"], "a possible fracture")
+        return {"headline": f"The AI may see {kind}{where}", "tone": "alert",
+                "advice": "Keep the part still and see a doctor today. Only a doctor reading the original X-ray can confirm it."}
+    if r["finding"] in scan_conditions.CONDITIONS:
+        name = scan_conditions.CONDITIONS[r["finding"]]["name"]
+        return {"headline": f"The AI may see signs that can go with: {name}", "tone": "alert",
+                "advice": "This is only a possibility. Show the original images and report to your doctor."}
+    if r["finding"] == "none_obvious":
+        return {"headline": f"The AI did not spot an obvious problem{where}", "tone": "neutral",
+                "advice": ("This does not mean the scan is normal. Small or hairline problems are easy to miss on a photo. "
+                           "If you have pain, swelling or other symptoms, see a doctor.")}
+    return {"headline": "The AI could not judge this image", "tone": "neutral",
+            "advice": "Try a sharper, straight photo of the whole film, or ask the doctor or radiologist to explain it."}

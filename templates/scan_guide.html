@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_condition_card.html" import condition_card %}
 
 {% block title %}Scans and reports - MED FINDER{% endblock %}
 {% block body_class %}page-hero{% endblock %}
@@ -10,7 +11,7 @@
         <h1>Understand your <span>scan</span></h1>
         <p>What an MRI, CT, X-ray or ultrasound is, why a doctor orders it, what the findings can mean, and what to do next. You can also paste your scan report to have its words explained simply.</p>
         <p class="scans-actions">
-            <a class="pf-btn" href="#report-explainer"><span class="icon icon-file" aria-hidden="true"></span>Explain my report</a>
+            <a class="pf-btn" href="#report-explainer"><span class="icon icon-upload" aria-hidden="true"></span>Check my scan or report</a>
         </p>
     </div>
 
@@ -50,6 +51,12 @@
                 <h3><span class="icon icon-alert-circle" aria-hidden="true"></span>Tell the staff first</h3>
                 <ul>{% for item in scan.tell_staff %}<li>{{ item }}</li>{% endfor %}</ul>
             </article>
+        </div>
+
+        <h3 class="scan-sub">Common problems this scan can find</h3>
+        <p class="scan-sub-note">What each looks like on the scan, how doctors treat it, precautions, and warning signs. General information only.</p>
+        <div class="cond-cards">
+            {% for c in scan.conditions %}{{ condition_card(c) }}{% endfor %}
         </div>
 
         <h3 class="scan-sub">Why it is ordered, and what the findings can mean</h3>
@@ -96,26 +103,34 @@
 
     <section class="report-explainer" id="report-explainer" aria-labelledby="reportHeading">
         <div class="report-head">
-            <h2 id="reportHeading">Explain my scan report</h2>
-            <p>Paste the text of your MRI, CT, X-ray or ultrasound report, or upload a photo or PDF of it. We explain the medical words in simple language. We do not read the scan images and we do not diagnose.</p>
+            <h2 id="reportHeading">Check my scan or report</h2>
+            <p>Upload a photo of your X-ray, CT, MRI or ultrasound picture, or of the written report (photo or PDF). You can also paste the report text. The AI says what it may see and explains the words simply, then we show what to do next. It is an aid, not a diagnosis.</p>
         </div>
         <form class="report-form" id="reportForm">
-            <label for="reportText">Report text</label>
-            <textarea id="reportText" name="text" rows="7" maxlength="6000"
-                      placeholder="For example: Impression: L4-L5 diffuse disc bulge indenting the thecal sac. Mild bilateral neural foraminal narrowing. Clinical correlation recommended."></textarea>
+            <div class="report-inputs">
+                <div class="report-drop" id="reportDrop">
+                    <input id="reportFile" name="file" type="file" accept="image/*,application/pdf,.txt" aria-describedby="reportDropHelp">
+                    <img id="reportPreview" alt="" hidden>
+                    <span class="report-drop-icon" aria-hidden="true"><span class="icon icon-upload"></span></span>
+                    <strong id="reportFileLabel">Upload scan picture or report</strong>
+                    <small id="reportDropHelp">X-ray, CT, MRI or ultrasound photo, or report as JPG, PNG or PDF (up to 10 MB)</small>
+                </div>
+                <div class="report-paste">
+                    <label for="reportText">Or paste the report text</label>
+                    <textarea id="reportText" name="text" rows="7" maxlength="6000"
+                              placeholder="For example: Impression: L4-L5 diffuse disc bulge indenting the thecal sac. Mild bilateral neural foraminal narrowing. Clinical correlation recommended."></textarea>
+                </div>
+            </div>
             <div class="report-controls">
-                <label class="report-file pf-btn outline small">
-                    <span class="icon icon-upload" aria-hidden="true"></span><span id="reportFileLabel">Upload photo or PDF</span>
-                    <input id="reportFile" name="file" type="file" accept="image/*,application/pdf,.txt">
-                </label>
-                <button class="pf-btn" type="submit" id="reportSubmit"><span class="icon icon-sparkles" aria-hidden="true"></span>Explain in simple words</button>
+                <button class="pf-btn" type="submit" id="reportSubmit"><span class="icon icon-sparkles" aria-hidden="true"></span>Check and explain</button>
                 <button class="pf-btn outline small" type="button" id="reportSample">Try a sample report</button>
+                <button class="pf-btn outline small" type="button" id="reportClear" hidden>Remove file</button>
             </div>
             <p class="report-privacy">
                 {% if ai_reports %}
-                The report is sent to Google Gemini (AI) to explain it, and is not saved on this server. Remove your name, phone number and ID numbers first.
+                Your file is sent to Google Gemini (AI) to read it, and is not saved on this server. Crop out your name, phone number and ID numbers first.
                 {% else %}
-                AI explanation is off on this computer, so the built-in word list is used. Nothing is sent outside this computer, and the report is not saved.
+                AI is off on this computer: pasted or printed report text is explained with the built-in word list, but scan pictures cannot be checked. Nothing is sent outside this computer.
                 {% endif %}
             </p>
         </form>
@@ -126,5 +141,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/scans.js', v='20261130-6') }}"></script>
+<script src="{{ url_for('static', filename='js/scans.js', v='20261201-1') }}"></script>
 {% endblock %}
