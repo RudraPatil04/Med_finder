@@ -1,0 +1,20 @@
+# Keeps the free Render copy of Med Finder awake (Render Free sleeps after 15 idle minutes).
+# Pings the live URL below; the repository variable MEDFINDER_PUBLIC_URL overrides it
+# (Settings > Secrets and variables > Actions > Variables). Delete this file to stop it.
+# Scheduled runs only happen from the default branch, and GitHub may delay them by minutes.
+name: keep-awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.MEDFINDER_PUBLIC_URL || 'https://medfinder-6yjv.onrender.com' }}
+    steps:
+      - name: Ping health and one search
+        run: |
+          curl -fsS --max-time 180 --retry 2 "$URL/health"
+          curl -fsS --max-time 120 -o /dev/null "$URL/api/search?q=dolo%20650"

@@ -1,0 +1,16 @@
+.git
+venv
+.venv
+**/__pycache__
+database/*.db
+database/backups
+datasets/*.csv
+datasets/*.xlsx
+datasets/*.pdf
+uploads/*
+reports/*
+.claude
+.qoder
+.serena
+.superdesign
+design-mockups
