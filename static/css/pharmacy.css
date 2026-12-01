@@ -1362,3 +1362,4 @@ h1, h2, h3, h4 {
 .lm-pct { font-weight: 600; text-align: right; }
 .lm-recall { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; margin-top: -4px; }
 @media (max-width: 520px) { .lm-list li { grid-template-columns: 1fr 52px; } .lm-bar { grid-column: 1 / -1; grid-row: 2; } }
+.lm-flagged .lm-bar span { background: var(--danger, #C8102E); }

@@ -134,17 +134,19 @@
         if (!m) return "";
         var rows = (m.classes || []).map(function (c) {
             var pct = Math.max(0, Math.min(100, Number(c.percent) || 0));
-            return '<li><span class="lm-name">' + esc(c.name) + "</span>" +
+            return '<li' + (c.flagged ? ' class="lm-flagged"' : "") + '><span class="lm-name">' + esc(c.name) +
+                (c.flagged ? ' <span class="term-flag warn">Flagged</span>' : "") + "</span>" +
                 '<span class="lm-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span>' +
                 '<span class="lm-pct">' + pct + "%</span>" +
-                (c.test_recall != null ? '<small class="lm-recall">finds ' + esc(Math.round(c.test_recall * 100)) + "% of these in testing</small>" : "") +
+                (c.note ? '<small class="lm-recall">' + esc(c.note) + "</small>" :
+                    c.test_recall != null ? '<small class="lm-recall">finds ' + esc(Math.round(c.test_recall * 100)) + "% of these in testing</small>" : "") +
                 "</li>";
         }).join("");
         return '<article class="report-card lung-model">' +
             '<p class="report-tag">' + esc(m.label) + "</p>" +
             '<h3 class="ic-headline">' + esc(m.headline) + "</h3>" +
             '<p class="ic-advice">' + esc(m.advice) + "</p>" +
-            '<h4>How closely it matches each class</h4><ul class="lm-list">' + rows + "</ul>" +
+            '<h4>' + (m.version === 3 ? "Chance for each disease" : "How closely it matches each class") + '</h4><ul class="lm-list">' + rows + "</ul>" +
             (m.external_note ? '<p class="ic-why"><span class="icon icon-info" aria-hidden="true"></span>' + esc(m.external_note) + "</p>" : "") +
             "</article>" +
             (m.condition ? '<h3 class="report-sub">About this match: what to do next</h3>' + conditionCard(m.condition, true) : "");

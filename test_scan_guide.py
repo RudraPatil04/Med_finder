@@ -357,6 +357,69 @@ class LungModelTests(unittest.TestCase):
         self.assertNotIn("lung_model", result)
 
 
+V3_META = {"classes": ["pneumonia", "tb", "emphysema"],
+           "thresholds": {"pneumonia": 0.8098, "tb": 0.8431, "emphysema": 0.3231},
+           "output": "independent sigmoid probabilities (multi-label; they do not sum to 1)",
+           "headline": {"pneumonia": {"sensitivity": 0.962, "specificity": 0.774},
+                        "tb": {"sensitivity": 0.224, "specificity": 1.0},
+                        "emphysema": {"sensitivity": 0.891, "specificity": 0.486},
+                        "montgomery_healthy_flagged_any_disease": 0.25}}
+
+
+class V3Session(FakeSession):
+    def run(self, _outputs, feed):
+        assert feed["input"].shape == (1, 1, 224, 224)
+        return [[self.logits]]
+
+
+class LungModelV3Tests(LungModelTests.__bases__[0]):
+    setUp = LungModelTests.setUp
+
+    def run_v3(self, probs, body_part="chest"):
+        from backend import lung_model
+
+        chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part=body_part)
+        with mock.patch.object(lung_model, "enabled", return_value=True), \
+                mock.patch.object(lung_model, "_load", return_value=(V3Session(probs), V3_META)), \
+                mock.patch("requests.post", return_value=gemini_response(chest)):
+            return report_explainer.explain("", [self.image], expected="xray")
+
+    def test_flags_use_each_threshold_and_show_measured_numbers(self):
+        m = self.run_v3([0.9390, 1.0, 0.7264])["lung_model"]
+        self.assertEqual(m["version"], 3)
+        self.assertTrue(all(r["flagged"] for r in m["classes"]))
+        self.assertIn("Pneumonia", m["headline"])
+        self.assertEqual(m["condition"]["key"], "pneumonia")
+        tb = next(r for r in m["classes"] if r["class"] == "tb")
+        self.assertIn("caught 22%", tb["note"])
+        self.assertIn("misses most TB", tb["note"])
+
+    def test_tb_below_threshold_is_not_flagged(self):
+        m = self.run_v3([0.0261, 0.7794, 0.4449])["lung_model"]
+        flagged = [r["class"] for r in m["classes"] if r["flagged"]]
+        self.assertEqual(flagged, ["emphysema"])
+        self.assertIn("Emphysema", m["headline"])
+        self.assertNotIn("condition", m)  # no sourced COPD card yet
+
+    def test_nothing_flagged_is_never_called_normal(self):
+        m = self.run_v3([0.0896, 0.0, 0.0686])["lung_model"]
+        self.assertIn("did not flag", m["headline"])
+        self.assertIn("does not mean the X-ray is normal", m["advice"])
+        self.assertNotIn("normal", m["headline"].lower())
+
+    def test_xrv_preprocess_shape_and_range(self):
+        import numpy as np
+        from PIL import Image
+        from backend import lung_xrv_preprocess
+
+        g = np.zeros((300, 200), np.uint8)
+        g[:, 100:] = 255
+        x = lung_xrv_preprocess.preprocess(Image.fromarray(g))
+        self.assertEqual(x.shape, (1, 1, 224, 224))
+        self.assertAlmostEqual(float(x.min()), -1024.0)
+        self.assertAlmostEqual(float(x.max()), 1024.0)
+
+
 class LiveCheckFixTests(unittest.TestCase):
     def test_fracture_report_gets_fracture_card(self):
         with mock.patch.dict(os.environ, {n: "" for n in ocr_service.GEMINI_KEY_VARIABLES}):

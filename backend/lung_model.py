@@ -1,6 +1,8 @@
 """
-Optional second opinion on a CHEST X-ray from a small classifier trained on two public Kaggle
-chest X-ray datasets (classes: no disease, pneumonia, COVID-19, tuberculosis). Trained and measured outside this repo (see the .json next to the
+Optional second opinion on a CHEST X-ray from a trained lung model. Two model files are supported:
+v3 (models/lung_xrv.onnx): multi-label pneumonia / TB / emphysema heads on the torchxrayvision
+DenseNet trained on 7 hospital datasets; used when present. v2 (models/lung_xray.onnx): 4-class
+classifier on two public Kaggle chest X-ray datasets (no disease, pneumonia, COVID-19, TB). Trained and measured outside this repo (see the .json next to the
 model for the held-out test numbers); the app only runs the exported ONNX file.
 
 On when models/lung_xray.onnx (+ .json) exists, or MEDFINDER_LUNG_MODEL points at another .onnx
@@ -39,14 +41,27 @@ LUNG_FINDINGS = ("pneumonia", "tuberculosis", "pleural_effusion", "collapsed_lun
 _cache = {}
 
 
-DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "models" / "lung_xray.onnx"
+MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
+# The multi-hospital model (v3, lung_xrv.onnx) is used when present, else the older v2 file.
+DEFAULT_MODELS = (MODELS_DIR / "lung_xrv.onnx", MODELS_DIR / "lung_xray.onnx")
+
+RELIABILITY = ("pneumonia", "tb", "emphysema")
+# v3 multi-label model: key -> (plain name, condition card key, measured note, weak?)
+V3_INFO = {
+    "pneumonia": ("Pneumonia or lung infection", "pneumonia", None, False),
+    "tb": ("Tuberculosis (TB)", "tuberculosis", None, True),
+    "emphysema": ("Emphysema (a sign of COPD)", None, None, True),
+}
 
 
 def _paths():
     path = (os.environ.get(MODEL_ENV) or "").strip()
     if path.lower() in ("0", "off", "false", "no"):
         return None, None
-    onnx = Path(path) if path else DEFAULT_MODEL
+    if path:
+        onnx = Path(path)
+    else:
+        onnx = next((m for m in DEFAULT_MODELS if m.is_file()), DEFAULT_MODELS[-1])
     return onnx, onnx.with_suffix(".json")
 
 
@@ -78,12 +93,71 @@ def is_chest(check):
     return any(w in part for w in CHEST_WORDS) or check.get("finding") in LUNG_FINDINGS
 
 
-def _tensor(image, meta):
-    from backend import lung_preprocess
+def _is_v3(meta):
+    return isinstance(meta.get("thresholds"), dict) and set(meta.get("classes") or []) <= set(V3_INFO)
 
+
+def _tensor(image, meta):
+    from backend import lung_preprocess, lung_xrv_preprocess
+
+    if _is_v3(meta):
+        return lung_xrv_preprocess.preprocess(image)
     if meta.get("classes") and meta["classes"][0] == "No disease":  # v2 mixed-source model
         return lung_preprocess.preprocess(image)
-    raise ValueError("this lung model file needs its own preprocessing; use the v2 model")
+    raise ValueError("unknown lung model file")
+
+
+def _pct(x):
+    return f"{round(float(x) * 100)}%"
+
+
+def _v3_note(key, h):
+    """One plain line of measured numbers for a disease, from the model's .json."""
+    if not h:
+        return ""
+    sens, spec = h.get("sensitivity"), h.get("specificity")
+    where = {"pneumonia": "a children's hospital it never trained on",
+             "tb": "a US hospital it never trained on",
+             "emphysema": "new patients from a hospital set it did train on"}[key]
+    text = f"Tested on {where}: caught {_pct(sens)} of cases, wrongly flagged {_pct(1 - spec)} of others."
+    if key == "tb":
+        text += " Weak: it misses most TB at a new hospital."
+    if key == "emphysema":
+        text += " Weak: an X-ray alone is a poor test for COPD (a breathing test is used), and children's X-rays are often flagged."
+    return text
+
+
+def _check_v3(probs, meta):
+    thresholds = meta["thresholds"]
+    headline_metrics = meta.get("headline") or {}
+    rows, flagged = [], []
+    for key, p in zip(meta["classes"], [float(v) for v in probs]):
+        name, card_key, _, weak = V3_INFO[key]
+        hit = p >= float(thresholds[key])
+        rows.append({"class": key, "name": name, "percent": round(p * 100), "flagged": hit, "weak": weak,
+                     "note": _v3_note(key, headline_metrics.get(key))})
+        if hit:
+            flagged.append((RELIABILITY.index(key), key))
+    rows.sort(key=lambda r: -r["percent"])
+    flagged.sort()  # most reliable head first: pneumonia, then TB, then emphysema
+    if flagged:
+        names = [V3_INFO[k][0] for _, k in flagged]
+        headline = "The trained lung model may see signs of: " + ", ".join(names)
+        advice = "A pattern match, not a diagnosis. Show the original X-ray and report to your doctor."
+        card_key = next((V3_INFO[k][1] for _, k in flagged if V3_INFO[k][1]), None)
+        top_key = flagged[0][1]
+    else:
+        headline = "The trained lung model did not flag pneumonia, TB or emphysema"
+        advice = ("This does not mean the X-ray is normal: the model only checks for these 3 and can miss them, "
+                  "most of all TB. A doctor reading the original film decides that.")
+        card_key, top_key = None, None
+    label = ("Trained lung model: built on a model trained on X-rays from 7 hospital datasets, then taught "
+             "pneumonia, TB and emphysema with open data from China, the USA, Belarus and NIH. Not a diagnosis.")
+    caution = (f"Healthy adults from a hospital it never saw were flagged {_pct(headline_metrics.get('montgomery_healthy_flagged_any_disease', 0.25))} "
+               "of the time. Phone photos of films are harder than the test images.")
+    return {"label": label, "headline": headline, "advice": advice, "top_class": top_key,
+            "top_percent": max(r["percent"] for r in rows), "card_key": card_key, "classes": rows,
+            "external_note": caution, "version": 3}
 
 
 def _softmax(values):
@@ -102,6 +176,8 @@ def check(image):
         session, meta = _load()
         name = session.get_inputs()[0].name
         out = session.run(None, {name: _tensor(image, meta)})[0][0]
+        if _is_v3(meta):
+            return _check_v3(out, meta)
         probs = out if meta.get("output") == "probabilities" else _softmax(out)
     except Exception as error:  # a broken model file must never break the page
         print(f"Lung model: not used ({error})")
