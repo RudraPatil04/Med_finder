@@ -449,17 +449,26 @@ class RouteTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def test_page_has_only_xray_and_mri_upload_boxes(self):
+    def test_page_has_xray_mri_and_report_boxes(self):
         html = self.client.get("/scans").get_data(as_text=True)
         self.assertIn('href="/scans"', html)
         self.assertIn('data-scan-type="xray"', html)
         self.assertIn('data-scan-type="mri"', html)
-        self.assertEqual(html.count("data-scan-type="), 2)
+        self.assertIn('data-scan-type="report"', html)
+        self.assertEqual(html.count("data-scan-type="), 3)
         self.assertNotIn("Ultrasound", html)
         self.assertNotIn("CT scan", html)
         self.assertIn("not a diagnosis", html)
         self.assertIn('id="reportText"', html)
         self.assertEqual(self.client.get("/mri").status_code, 200)
+
+    def test_report_box_text_is_explained_without_a_scan_type(self):
+        with mock.patch.object(report_explainer, "explain", wraps=report_explainer.explain) as explain:
+            data = self.client.post("/api/scan-report", data={"text": REPORT, "scan_type": "report"},
+                                    content_type="multipart/form-data").get_json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["kind"], "report")
+        self.assertIsNone(explain.call_args.args[2])
 
     def test_upload_sends_scan_type_to_the_checker(self):
         upload = {"file": (io.BytesIO(REPORT.encode()), "report.txt"), "scan_type": "mri"}

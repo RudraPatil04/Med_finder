@@ -102,6 +102,10 @@ def scans_page():
     boxes = [
         {"id": "xray", "title": "X-ray", "short": "X-ray", "icon": "icon-zap", "looks_for": looks_for["xray"]},
         {"id": "mri", "title": "MRI scan", "short": "MRI", "icon": "icon-activity", "looks_for": looks_for["mri"]},
+        {"id": "report", "title": "Scan report", "short": "report", "icon": "icon-file",
+         "looks_for": "The written report from the radiologist (X-ray, CT, MRI or ultrasound). We explain it in plain "
+                      "words, list the key findings and say what to ask your doctor.",
+         "add_label": "Add report photo or PDF", "button": "Explain report", "paste": True},
     ]
     return render_template("scan_guide.html", guide=get_guide(), ai_reports=ai_enabled(), upload_boxes=boxes)
 

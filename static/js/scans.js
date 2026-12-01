@@ -243,39 +243,29 @@
         ["dragenter", "dragover"].forEach(function (n) { drop.addEventListener(n, function () { drop.classList.add("drag"); }); });
         ["dragleave", "drop"].forEach(function (n) { drop.addEventListener(n, function () { drop.classList.remove("drag"); }); });
 
+        var textArea = box.querySelector("[data-text]");
+        var sample = box.querySelector("#reportSample");
+        if (sample && textArea) {
+            sample.addEventListener("click", function () { textArea.value = SAMPLE; input.value = ""; show(); textArea.focus(); });
+        }
+
         box.addEventListener("submit", function (event) {
             event.preventDefault();
             var file = input.files && input.files[0];
-            if (!file) {
-                showMessage("Add a photo of your " + (type === "mri" ? "MRI" : "X-ray") + " first.");
+            var text = textArea ? textArea.value.trim() : "";
+            if (!file && text.length < 10) {
+                showMessage(type === "report" ? "Add a photo or PDF of the report, or paste its text." :
+                    "Add a photo of your " + (type === "mri" ? "MRI" : "X-ray") + " first.");
                 input.focus();
                 return;
             }
-            currentPreview = url || "";
+            currentPreview = file ? (url || "") : "";
             var body = new FormData();
-            body.append("file", file);
+            if (file) body.append("file", file);
+            if (text && !file) body.append("text", text);
             body.append("scan_type", type);
-            send(body, button, "Checking… (can take 20 seconds)", idleText);
+            send(body, button, file ? "Reading… (can take 20 seconds)" : "Explaining…", idleText);
         });
     });
 
-    /* ---- paste a written report ---- */
-    var form = document.getElementById("reportForm");
-    if (form) {
-        var textArea = document.getElementById("reportText");
-        var submit = document.getElementById("reportSubmit");
-        document.getElementById("reportSample").addEventListener("click", function () {
-            textArea.value = SAMPLE;
-            textArea.focus();
-        });
-        form.addEventListener("submit", function (event) {
-            event.preventDefault();
-            var text = textArea.value.trim();
-            if (text.length < 10) { showMessage("Paste the text of your report first."); textArea.focus(); return; }
-            currentPreview = "";
-            var body = new FormData();
-            body.append("text", text);
-            send(body, submit, "Explaining…", "Explain report");
-        });
-    }
 })();

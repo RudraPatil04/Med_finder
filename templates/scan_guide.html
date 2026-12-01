@@ -8,8 +8,8 @@
 <section class="app-shell scans-page">
     <div class="page-heading">
         <span class="pill-label"><span class="icon icon-activity"></span> Scans</span>
-        <h1>Check your <span>X-ray</span> or <span>MRI</span></h1>
-        <p>Upload a clear photo of your scan in the matching box. The AI says what it may see, then we show only what is relevant to that finding: what it is, how doctors treat it, precautions and when to get urgent care.</p>
+        <h1>Check your <span>X-ray</span>, <span>MRI</span> or <span>report</span></h1>
+        <p>Upload a clear photo of your X-ray or MRI in the matching box, or a photo or PDF of the written scan report in the Report box. The AI says what it may see, then we show only what is relevant to that finding: what it is, how doctors treat it, precautions and when to get urgent care.</p>
     </div>
 
     <p class="scans-disclaimer" role="note"><span class="icon icon-info" aria-hidden="true"></span>{{ guide.disclaimer }}</p>
@@ -28,11 +28,17 @@
                 <input name="file" type="file" accept="image/*,application/pdf" data-file>
                 <img alt="" hidden data-preview>
                 <span class="report-drop-icon" aria-hidden="true"><span class="icon icon-upload"></span></span>
-                <strong data-file-label>Add {{ box.short }} photo</strong>
+                <strong data-file-label>{{ box.add_label or ("Add " ~ box.short ~ " photo") }}</strong>
                 <small>JPG, PNG, WEBP or PDF, up to 10 MB. Tap to choose or drop it here.</small>
             </label>
+            {% if box.paste %}
+            <label class="sr-only" for="reportText">Or paste the report text</label>
+            <textarea id="reportText" name="text" rows="3" maxlength="6000" data-text
+                      placeholder="Or paste the report text, e.g. Impression: L4-L5 disc bulge..."></textarea>
+            {% endif %}
             <div class="report-controls">
-                <button class="pf-btn" type="submit" data-submit><span class="icon icon-sparkles" aria-hidden="true"></span><span>Check {{ box.short }}</span></button>
+                <button class="pf-btn" type="submit" data-submit><span class="icon icon-sparkles" aria-hidden="true"></span><span>{{ box.button or ("Check " ~ box.short) }}</span></button>
+                {% if box.paste %}<button class="pf-btn outline small" type="button" id="reportSample">Sample</button>{% endif %}
                 <button class="pf-btn outline small" type="button" data-clear hidden>Remove</button>
             </div>
         </form>
@@ -43,7 +49,7 @@
         {% if ai_reports %}
         Your photo is sent to Google Gemini (AI) to read it, and is not saved on this server. Crop out your name, phone number and ID numbers first.
         {% else %}
-        AI is off on this computer, so scan photos cannot be checked. You can still paste a written report below. Nothing is sent outside this computer.
+        AI is off on this computer, so scan photos cannot be checked. You can still paste a written report in the Report box. Nothing is sent outside this computer.
         {% endif %}
     </p>
 
@@ -59,23 +65,10 @@
         </ul>
     </details>
 
-    <details class="scan-tips" id="paste-report">
-        <summary>Have a written report instead? Paste it here</summary>
-        <form class="report-form" id="reportForm">
-            <label for="reportText" class="sr-only">Report text</label>
-            <textarea id="reportText" name="text" rows="6" maxlength="6000"
-                      placeholder="For example: Impression: L4-L5 diffuse disc bulge indenting the thecal sac. Clinical correlation recommended."></textarea>
-            <div class="report-controls">
-                <button class="pf-btn" type="submit" id="reportSubmit"><span class="icon icon-sparkles" aria-hidden="true"></span><span>Explain report</span></button>
-                <button class="pf-btn outline small" type="button" id="reportSample">Try a sample report</button>
-            </div>
-        </form>
-    </details>
-
     <p class="scans-urgent" role="note"><span class="icon icon-shield" aria-hidden="true"></span>{{ guide.urgent_note }}</p>
 </section>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/scans.js', v='20261201-5') }}"></script>
+<script src="{{ url_for('static', filename='js/scans.js', v='20261201-6') }}"></script>
 {% endblock %}
