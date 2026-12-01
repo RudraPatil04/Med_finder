@@ -1,0 +1,254 @@
+<!DOCTYPE html><html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="view-transition" content="same-origin">
+    <title>Med Finder - Health Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <style>
+        @import url('https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap');
+        
+        :root {
+            --font-sans: 'General Sans', system-ui, sans-serif;
+        }
+        
+        body {
+            font-family: var(--font-sans);
+            background-color: #f8fafc; /* slate-50 */
+            color: #0f172a; /* slate-900 */
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Custom Scrollbar for list */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="min-h-screen flex w-full overflow-hidden bg-slate-50" data-sd-id="1">
+        
+        <!-- Sidebar Nav -->
+        <aside class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col flex-shrink-0 z-10" style="view-transition-name: sidebar" data-sd-id="2">
+            <div class="p-6" data-sd-id="3">
+                <a href="#" id="nav-brand" class="flex items-center gap-2 text-xl font-bold tracking-tight text-white" data-sd-id="4">
+                    <div class="w-8 h-8 bg-indigo-500 text-white rounded flex items-center justify-center" data-sd-id="5">
+                        <iconify-icon icon="lucide:pill" class="text-lg"></iconify-icon>
+                    </div>
+                    Med Finder
+                </a>
+            </div>
+
+            <nav class="flex-1 px-4 py-4 space-y-1" data-sd-id="6">
+                <a href="#" id="nav-search" class="flex items-center gap-3 px-3 py-2.5 bg-slate-800 text-white rounded-md font-medium" data-sd-id="7">
+                    <iconify-icon icon="lucide:search" class="text-lg"></iconify-icon>
+                    Search
+                </a>
+                <a href="#" id="nav-scan" class="flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:bg-slate-800 hover:text-white rounded-md font-medium transition-colors" data-sd-id="8">
+                    <iconify-icon icon="lucide:scan-line" class="text-lg"></iconify-icon>
+                    Scan prescription
+                </a>
+                <a href="#" id="nav-conditions" class="flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:bg-slate-800 hover:text-white rounded-md font-medium transition-colors" data-sd-id="9">
+                    <iconify-icon icon="lucide:book-open" class="text-lg"></iconify-icon>
+                    Conditions
+                </a>
+                <a href="#" id="nav-ask" class="flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:bg-slate-800 hover:text-white rounded-md font-medium transition-colors" data-sd-id="10">
+                    <iconify-icon icon="lucide:message-square" class="text-lg"></iconify-icon>
+                    Ask
+                </a>
+            </nav>
+
+            <div class="p-4 border-t border-slate-800" data-sd-id="11">
+                <div class="text-xs text-slate-500 flex items-center gap-2" data-sd-id="12">
+                    <iconify-icon icon="lucide:info" class="text-sm"></iconify-icon>
+                    Database updated today
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 flex flex-col h-screen overflow-hidden relative" data-sd-id="13">
+            
+            <!-- Top Search Bar Header -->
+            <header class="h-20 bg-white border-b border-slate-200 flex items-center px-8 flex-shrink-0 z-10" style="view-transition-name: header" data-sd-id="14">
+                <div class="w-full max-w-3xl relative" data-sd-id="15">
+                    <iconify-icon icon="lucide:search" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xl"></iconify-icon>
+                    <input type="text" value="Dolo 650" class="w-full h-12 pl-12 pr-4 bg-slate-50 border border-slate-300 focus:border-slate-500 focus:bg-white rounded-md text-lg outline-none transition-colors text-slate-900 font-medium" placeholder="Search medicine brand or generic..." data-sd-id="16">
+                    <button id="btn-clear-search" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" data-sd-id="17">
+                        <iconify-icon icon="lucide:x-circle" class="text-xl"></iconify-icon>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Scrollable Content Area -->
+            <div class="flex-1 overflow-y-auto p-8 custom-scrollbar" data-sd-id="18">
+                <div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-8" data-sd-id="19">
+                    
+                    <!-- Left Column: Source Product -->
+                    <div class="w-full lg:w-5/12 flex flex-col gap-6" data-sd-id="20">
+                        
+                        <!-- Warning Banner -->
+                        <div class="bg-slate-900 text-white p-4 rounded-md flex items-start gap-3" data-sd-id="21">
+                            <iconify-icon icon="lucide:shield-alert" class="text-xl text-amber-400 flex-shrink-0 mt-0.5"></iconify-icon>
+                            <p class="text-sm font-medium leading-relaxed" data-sd-id="22">
+                                Same recorded ingredients and strength. Ask your doctor or pharmacist before switching.
+                            </p>
+                        </div>
+
+                        <!-- Searched Product Card -->
+                        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden" data-sd-id="23">
+                            <div class="p-6 border-b border-slate-100 flex items-start gap-6" data-sd-id="24">
+                                <div class="w-24 h-24 bg-slate-50 border border-slate-100 rounded flex-shrink-0 overflow-hidden" data-sd-id="25">
+                                    <img src="https://onemg.gumlet.io/a_ignore,w_380,h_380,c_fit,q_auto,f_auto/ko6rsu9xwrdb7hrmmszr.jpg" alt="Dolo 650 Tablet" class="w-full h-full object-cover mix-blend-multiply" data-sd-id="26">
+                                </div>
+                                <div data-sd-id="27">
+                                    <h1 class="text-2xl font-bold tracking-tight text-slate-900 mb-1" data-sd-id="28">Dolo 650 Tablet</h1>
+                                    <p class="text-slate-600 text-sm mb-3" data-sd-id="29">Paracetamol 650 mg</p>
+                                    <div class="inline-flex items-center gap-1.5 px-2 py-1 bg-slate-100 rounded text-xs font-medium text-slate-700" data-sd-id="30">
+                                        <iconify-icon icon="lucide:check-circle-2" class="text-slate-500"></iconify-icon>
+                                        No prescription needed
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="p-6 bg-slate-50 flex justify-between items-end" data-sd-id="31">
+                                <div data-sd-id="32">
+                                    <div class="text-sm text-slate-500 mb-1" data-sd-id="33">Pack of 15 tablets</div>
+                                    <div class="flex items-baseline gap-2" data-sd-id="34">
+                                        <span class="text-3xl font-bold text-slate-900" data-sd-id="35">₹25.18</span>
+                                        <span class="text-sm font-medium text-slate-500" data-sd-id="36">₹1.68 / tablet</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="px-6 py-4 bg-white border-t border-slate-100 text-xs text-slate-500 flex justify-between items-center" data-sd-id="37">
+                                <span data-sd-id="38">Price checked: 16 Nov 2026</span>
+                                <span class="font-medium text-slate-700" data-sd-id="39">Source: PharmEasy</span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Right Column: Alternatives -->
+                    <div class="w-full lg:w-7/12 flex flex-col" data-sd-id="40">
+                        <div class="flex items-center justify-between mb-4" data-sd-id="41">
+                            <h2 class="text-lg font-bold text-slate-900" data-sd-id="42">Cheaper alternatives</h2>
+                            <span class="text-sm font-medium text-slate-500" data-sd-id="43">Same composition</span>
+                        </div>
+
+                        <div class="flex flex-col gap-3" data-sd-id="44">
+                            
+                            <!-- Alternative 1 (Verified) -->
+                            <div class="bg-white border border-slate-200 hover:border-slate-400 transition-colors rounded-md p-4 flex items-center justify-between" data-sd-id="45">
+                                <div class="flex items-center gap-4" data-sd-id="46">
+                                    <div class="w-12 h-12 bg-slate-100 rounded flex items-center justify-center flex-shrink-0 text-slate-400 font-bold font-mono text-sm border border-slate-200" data-sd-id="47">
+                                        RX
+                                    </div>
+                                    <div data-sd-id="48">
+                                        <h3 class="font-bold text-slate-900" data-sd-id="49">Reximol 650</h3>
+                                        <div class="text-sm text-slate-500 mt-0.5" data-sd-id="50">10 tablets • ₹0.87/tablet</div>
+                                        <div class="text-xs text-slate-400 mt-1 flex items-center gap-1" data-sd-id="51">
+                                            <iconify-icon icon="lucide:clock" class="text-[10px]"></iconify-icon>
+                                            Checked 16 Nov 2026
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right flex flex-col items-end gap-2" data-sd-id="52">
+                                    <div class="font-bold text-lg text-slate-900" data-sd-id="53">₹8.70</div>
+                                    <div class="inline-flex items-center px-2 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded" data-sd-id="54">
+                                        Save 48%
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Alternative 2 (Verified) -->
+                            <div class="bg-white border border-slate-200 hover:border-slate-400 transition-colors rounded-md p-4 flex items-center justify-between" data-sd-id="55">
+                                <div class="flex items-center gap-4" data-sd-id="56">
+                                    <div class="w-12 h-12 bg-slate-100 rounded flex items-center justify-center flex-shrink-0 text-slate-400 font-bold font-mono text-sm border border-slate-200" data-sd-id="57">
+                                        NO
+                                    </div>
+                                    <div data-sd-id="58">
+                                        <h3 class="font-bold text-slate-900" data-sd-id="59">Nofemol 650</h3>
+                                        <div class="text-sm text-slate-500 mt-0.5" data-sd-id="60">10 tablets • ₹1.24/tablet</div>
+                                        <div class="text-xs text-slate-400 mt-1 flex items-center gap-1" data-sd-id="61">
+                                            <iconify-icon icon="lucide:clock" class="text-[10px]"></iconify-icon>
+                                            Checked 31 Oct 2026
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right flex flex-col items-end gap-2" data-sd-id="62">
+                                    <div class="font-bold text-lg text-slate-900" data-sd-id="63">₹12.41</div>
+                                    <div class="inline-flex items-center px-2 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded" data-sd-id="64">
+                                        Save 26%
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Alternative 3 (Verified) -->
+                            <div class="bg-white border border-slate-200 hover:border-slate-400 transition-colors rounded-md p-4 flex items-center justify-between" data-sd-id="65">
+                                <div class="flex items-center gap-4" data-sd-id="66">
+                                    <div class="w-12 h-12 bg-slate-100 rounded flex items-center justify-center flex-shrink-0 text-slate-400 font-bold font-mono text-sm border border-slate-200" data-sd-id="67">
+                                        PY
+                                    </div>
+                                    <div data-sd-id="68">
+                                        <h3 class="font-bold text-slate-900" data-sd-id="69">Pyracron 650</h3>
+                                        <div class="text-sm text-slate-500 mt-0.5" data-sd-id="70">10 tablets • ₹1.44/tablet</div>
+                                        <div class="text-xs text-slate-400 mt-1 flex items-center gap-1" data-sd-id="71">
+                                            <iconify-icon icon="lucide:clock" class="text-[10px]"></iconify-icon>
+                                            Checked 16 Nov 2026
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right flex flex-col items-end gap-2" data-sd-id="72">
+                                    <div class="font-bold text-lg text-slate-900" data-sd-id="73">₹14.40</div>
+                                    <div class="inline-flex items-center px-2 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded" data-sd-id="74">
+                                        Save 14%
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Divider -->
+                            <div class="w-full h-px bg-slate-200 my-2" data-sd-id="75"></div>
+
+                            <!-- Alternative 4 (Estimated - Jan Aushadhi) -->
+                            <div class="bg-white border border-slate-200 rounded-md p-4 flex items-center justify-between relative overflow-hidden" data-sd-id="76">
+                                <!-- Subtle indicator for estimated source -->
+                                <div class="absolute left-0 top-0 bottom-0 w-1 bg-amber-400" data-sd-id="77"></div>
+                                
+                                <div class="flex items-center gap-4 pl-2" data-sd-id="78">
+                                    <div class="w-12 h-12 bg-slate-50 rounded flex items-center justify-center flex-shrink-0 text-slate-500 font-bold font-mono text-sm border border-dashed border-slate-300" data-sd-id="79">
+                                        IP
+                                    </div>
+                                    <div data-sd-id="80">
+                                        <h3 class="font-bold text-slate-900" data-sd-id="81">Paracetamol Tablets IP 650</h3>
+                                        <div class="text-sm text-slate-500 mt-0.5" data-sd-id="82">15 tablets • ₹1.03/tablet</div>
+                                        <div class="text-xs text-slate-500 mt-1 flex items-center gap-1 font-medium" data-sd-id="83">
+                                            <iconify-icon icon="lucide:building-2" class="text-[12px]"></iconify-icon>
+                                            Jan Aushadhi Scheme
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right flex flex-col items-end gap-2" data-sd-id="84">
+                                    <div class="font-bold text-lg text-slate-900" data-sd-id="85">₹15.47</div>
+                                    <div class="inline-flex items-center px-2 py-1 border border-dashed border-amber-300 text-amber-700 bg-amber-50 text-xs font-bold rounded" data-sd-id="86">
+                                        Est. 39% less
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+</body></html>

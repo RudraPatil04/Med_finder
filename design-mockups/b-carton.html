@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Option B · Medicine carton</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,700;62..125,800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#000;--red:#C8102E;--band:#1F6FB2;--line:#CFCFCF;--muted:#555;--ok:#127A3E;--amber:#A86A00}
+*{box-sizing:border-box}body{margin:0;font-family:Archivo,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums}
+.cond{font-stretch:75%}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 56px;height:64px;border-bottom:3px solid var(--ink)}
+.logo{font-weight:800;font-size:22px;font-stretch:75%;letter-spacing:.5px}.logo span{color:var(--red)}
+nav{display:flex;gap:28px;font-weight:500}nav b{color:var(--red)}
+.hero{display:grid;grid-template-columns:1fr 420px;border-bottom:3px solid var(--ink)}
+.hl{padding:56px}
+h1{font-size:76px;line-height:.95;font-stretch:70%;font-weight:800;margin:0 0 20px;text-transform:none}
+.lead{font-size:18px;line-height:1.5;max-width:32em;margin:0 0 28px;color:#222}
+.search{display:flex;border:3px solid var(--ink)}
+.search input{flex:1;border:0;padding:16px;font:inherit;font-size:18px}
+.search button{background:var(--ink);color:#fff;border:0;padding:0 30px;font:inherit;font-weight:700;font-size:17px}
+.links{margin-top:16px;display:flex;gap:22px;text-decoration:underline;font-weight:500}
+.carton{border-left:3px solid var(--ink);display:flex;flex-direction:column}
+.band{background:var(--band);color:#fff;padding:10px 24px;font-weight:700}
+.cbody{padding:24px;flex:1}
+.big{font-size:56px;font-weight:800;font-stretch:70%;line-height:1}
+.comp{font-size:15px;color:var(--muted);margin:6px 0 22px}
+.vs{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink)}
+.vs div{padding:14px}.vs div+div{border-left:2px solid var(--ink);background:#F1F8F3}
+.vs small{display:block;font-size:13px;color:var(--muted)}.vs strong{font-size:26px}
+.rx{display:inline-block;background:var(--red);color:#fff;font-weight:800;padding:2px 8px;margin-left:8px;font-size:14px;vertical-align:middle}
+section{padding:40px 56px}
+h2{font-size:40px;font-stretch:75%;font-weight:800;margin:0}
+.sub{color:var(--muted);margin:6px 0 22px}
+.item{display:grid;grid-template-columns:8px 1fr 140px 140px 160px;gap:0 20px;align-items:center;border-top:1px solid var(--line);padding:16px 0}
+.item:last-of-type{border-bottom:1px solid var(--line)}
+.item i{align-self:stretch;background:var(--band)}
+.nm{font-size:26px;font-weight:700;font-stretch:75%}.meta{color:var(--muted);font-size:14px}
+.p{text-align:right}.p small{display:block;color:var(--muted);font-size:13px}.p b{font-size:20px}
+.s{text-align:right;font-size:30px;font-weight:800;font-stretch:75%;color:var(--ok)}
+.s.e{color:var(--amber);font-size:22px}.s small{display:block;font-size:12px;font-weight:500;font-stretch:100%;color:var(--muted)}
+.item.ref i{background:var(--amber)}
+.note{margin-top:18px;font-size:14px;border-left:4px solid var(--red);padding:8px 14px;background:#FFF5F6}
+</style></head><body>
+<header><div class="logo">MED<span>+</span>FINDER</div><nav><b>Search</b><span>Scan prescription</span><span>Conditions</span><span>Ask</span></nav></header>
+<div class="hero">
+ <div class="hl"><h1>Read the label,<br>not the brand.</h1>
+ <p class="lead">Two strips with the same salt and strength can differ in price several times over. Search what you were prescribed and see what else carries the same composition.</p>
+ <form class="search"><input placeholder="Brand or salt, e.g. Dolo 650"><button>Search</button></form>
+ <div class="links"><span>Scan a prescription</span><span>Look up a condition</span><span>Ask about a medicine</span></div></div>
+ <div class="carton"><div class="band">Tablet · 15 per strip</div>
+  <div class="cbody"><div class="big">DOLO 650</div><div class="comp">Paracetamol 650 mg</div>
+  <div class="vs"><div><small>Dolo 650, per tablet</small><strong>₹1.68</strong></div><div><small>Reximol 650, per tablet</small><strong>₹0.87</strong></div></div>
+  <p class="meta" style="margin-top:12px">Both prices checked 16 Nov 2026 on PharmEasy.</p></div></div>
+</div>
+<section>
+ <h2>Same composition as Dolo 650</h2>
+ <p class="sub">Paracetamol 650 mg tablet · ₹25.18 for 15 · checked 16 Nov 2026</p>
+ <div class="item"><i></i><div><div class="nm">Reximol 650</div><div class="meta">Reximol · 10 tablets</div></div><div class="p"><small>Pack</small><b>₹8.70</b></div><div class="p"><small>Per tablet</small><b>₹0.87</b></div><div class="s">48% less<small>checked 16 Nov</small></div></div>
+ <div class="item"><i></i><div><div class="nm">Nofemol 650</div><div class="meta">Nofemol · 10 tablets</div></div><div class="p"><small>Pack</small><b>₹12.41</b></div><div class="p"><small>Per tablet</small><b>₹1.24</b></div><div class="s">26% less<small>checked 31 Oct</small></div></div>
+ <div class="item"><i></i><div><div class="nm">Pyracron 650</div><div class="meta">Pyracron · 10 tablets</div></div><div class="p"><small>Pack</small><b>₹14.40</b></div><div class="p"><small>Per tablet</small><b>₹1.44</b></div><div class="s">14% less<small>checked 16 Nov</small></div></div>
+ <div class="item ref"><i></i><div><div class="nm">Paracetamol Tablets IP 650</div><div class="meta">Jan Aushadhi list price · 15 tablets</div></div><div class="p"><small>Pack</small><b>₹15.47</b></div><div class="p"><small>Per tablet</small><b>₹1.03</b></div><div class="s e">Est. 39% less<small>catalog estimate</small></div></div>
+ <p class="note">Same recorded ingredients and strength does not mean interchangeable. Ask your doctor or pharmacist before switching.</p>
+</section>
+</body></html>

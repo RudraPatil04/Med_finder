@@ -1,0 +1,9 @@
+Turn this into the HOME dashboard of a distinct "Health workspace" app, the most advanced-looking option. Keep content honest (design-system.md).
+Visual: Manrope only. Sidebar lavender #F4F2F9, main white, plum #4B2A7B primary (active nav, buttons, logo square), ink #1B1624, muted #6B6477, line #E6E2EE, savings green #127A4B, estimate amber #A86400. 12px radius.
+Keep the left sidebar (Search, Scan prescription, Conditions, Ask). Replace "Database updated today" with "Not medical advice. Ask your pharmacist before switching."
+Main: page title "Search" and a large search bar with chips Dolo 650 / Pan 40 / Augmentin 625.
+Then a 2-column grid:
+LEFT wide panel "Check a prescription" with a small "Example" tag: an upload drop area ("Upload a photo or PDF of a prescription") and, under it, a scanned-result list of 3 lines: Dolo 650 Tablet — "3 cheaper brands · up to 48% less per tablet" (green); Pan 40 Tablet (Rx badge) — "1 cheaper brand · up to 78% less" (green); Augmentin 625 Duo (Rx badge) — "Check prices" link.
+RIGHT panel "Dolo 650 · per tablet": ranked rows with mini horizontal bars: Reximol 650 ₹0.87 Save 48%; Jan Aushadhi Paracetamol IP 650 ₹1.03 Est. 39% (amber, dashed bar); Nofemol 650 ₹1.24 Save 26%; Pyracron 650 ₹1.44 Save 14%; Dolo 650 ₹1.68 (grey, "your brand"). Footnote "Checked 16 Nov 2026 (Nofemol 31 Oct)".
+Bottom row "Conditions": chips Common cold, Fever, Acidity, Headache, Allergy.
+Remove the dark black warning box; use a calm lavender info line instead.

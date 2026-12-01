@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Option 1 · Clinical ledger · detail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}html,body{margin:0}body{-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}a{color:inherit;text-decoration:none}button,input{font:inherit}.ic{display:inline-flex;width:18px;height:18px;flex:none}.ic svg{width:100%;height:100%}
+
+:root{--ink:#0F1720;--muted:#5B6675;--line:#E3E7EC;--surf:#F4F6F8;--blue:#1849A9;--blue-d:#123A87;--green:#0E7C4A;--green-bg:#E7F4EC;--amber:#B45309;--amber-bg:#FDF3E7}
+body{font-family:Geist,system-ui,sans-serif;color:var(--ink);background:#fff;font-size:15px}
+.top{height:64px;display:flex;align-items:center;gap:40px;padding:0 64px;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.2px}
+.mark{width:28px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--blue) 50%,#fff 50%);border:2px solid var(--blue);transform:rotate(-35deg)}
+.nav{display:flex;gap:4px;flex:1}.nav a{padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:500}.nav a.on{color:var(--ink);background:var(--surf)}
+.kbd{border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:12px;color:var(--muted);background:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;font-weight:600;border:1px solid var(--blue);background:var(--blue);color:#fff}
+.btn.ghost{background:#fff;color:var(--blue)}
+.wrap{padding:0 64px}
+.hero{display:grid;grid-template-columns:1fr 560px;gap:72px;padding:80px 64px 72px;align-items:center}
+h1{font-size:56px;line-height:1.04;letter-spacing:-1.8px;margin:0 0 20px;font-weight:700}
+.lead{font-size:18px;line-height:1.55;color:var(--muted);max-width:30em;margin:0 0 32px}
+.search{display:flex;align-items:center;gap:12px;height:60px;border:1.5px solid var(--ink);border-radius:12px;padding:0 8px 0 18px;max-width:560px}
+.search input{flex:1;border:0;outline:0;font-size:17px;background:transparent}.search .ic{color:var(--muted)}
+.chips{display:flex;gap:8px;margin-top:16px;align-items:center;color:var(--muted);font-size:14px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink);font-weight:500;background:#fff}
+.chart{border:1px solid var(--line);border-radius:14px;padding:24px 24px 20px}
+.chart h3{margin:0;font-size:15px;font-weight:600}.chart .sub{color:var(--muted);font-size:13px;margin:4px 0 20px}
+.bar{display:grid;grid-template-columns:200px 1fr 72px;gap:14px;align-items:center;padding:9px 0}
+.bar .nm{font-weight:500}.bar .nm small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.track{height:12px;border-radius:3px;background:var(--surf);position:relative}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--green)}
+.fill.ref{background:#9AA4B1}.fill.est{background:repeating-linear-gradient(90deg,var(--amber) 0 6px,transparent 6px 9px)}
+.bar .v{text-align:right;font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:2px 7px}
+.tag.s{background:var(--green-bg);color:var(--green)}.tag.e{color:var(--amber);border:1.5px dashed var(--amber);padding:1px 6px}
+.foot{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.rules{background:var(--surf);padding:56px 64px;display:grid;grid-template-columns:320px 1fr;gap:56px}
+.rules h2{font-size:28px;letter-spacing:-.6px;margin:0 0 8px}.rules p{color:var(--muted);margin:0;line-height:1.5}
+.rgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.rule{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.rule .ic{width:22px;height:22px;color:var(--green);background:var(--green-bg);border-radius:6px;padding:3px}
+.rule b{display:block;margin:14px 0 4px}.rule span{color:var(--muted);font-size:14px;line-height:1.45}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0 64px;margin:56px 0}
+.tool{padding:8px 32px 8px 0;display:flex;gap:16px}.tool+.tool{padding-left:32px;border-left:1px solid var(--line)}
+.tool .ic{width:22px;height:22px;color:var(--blue)}.tool b{display:block;font-size:17px;margin-bottom:6px}.tool p{margin:0;color:var(--muted);line-height:1.5}.tool a{display:inline-block;margin-top:10px;color:var(--blue);font-weight:600}
+.legal{border-top:1px solid var(--line);padding:24px 64px;display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+/* search */
+.sbar{display:flex;gap:16px;align-items:center;padding:20px 64px;border-bottom:1px solid var(--line)}
+.sbar .search{max-width:none;flex:1;height:52px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}.seg span{padding:7px 12px;border-radius:7px;color:var(--muted);font-weight:500;font-size:14px}.seg span.on{background:var(--ink);color:#fff}
+.split{display:grid;grid-template-columns:440px 1fr;min-height:760px}
+.list{border-right:1px solid var(--line)}
+.lhead{padding:16px 24px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.row{padding:16px 24px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+.row.on{background:#F1F5FD;box-shadow:inset 3px 0 0 var(--blue)}
+.row b{font-weight:600}.row .c{color:var(--muted);font-size:13px}.row .p{text-align:right;font-weight:600}.row .p small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.row .meta{grid-column:1/-1;display:flex;gap:8px;margin-top:6px;font-size:12px}
+.pill{border:1px solid var(--line);border-radius:5px;padding:2px 7px;color:var(--muted)}
+.pane{padding:32px 40px}
+.phead{display:flex;gap:20px;align-items:flex-start;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.thumb{width:96px;height:96px;border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#fff}.thumb img{width:88%}
+.phead h2{margin:0 0 6px;font-size:28px;letter-spacing:-.6px}.phead .c{color:var(--muted)}
+.price{margin-left:auto;text-align:right}.price b{font-size:28px;letter-spacing:-.5px}.price small{display:block;color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:8px}th{font-weight:500;color:var(--muted);font-size:13px;text-align:left;padding:12px 10px;border-bottom:1px solid var(--ink)}
+td{padding:14px 10px;border-bottom:1px solid var(--line);vertical-align:middle}td.r,th.r{text-align:right}
+.mini{width:120px;height:8px;background:var(--surf);border-radius:2px;position:relative;display:inline-block}
+.note{display:flex;gap:10px;align-items:flex-start;margin-top:20px;padding:14px 16px;border-radius:10px;background:var(--surf);color:var(--muted);font-size:14px;line-height:1.45}.note .ic{color:var(--blue);margin-top:1px}
+/* detail */
+.crumb{padding:20px 64px;color:var(--muted);font-size:14px;display:flex;gap:6px;align-items:center}.crumb .ic{width:16px;height:16px}
+.dhero{display:grid;grid-template-columns:360px 1fr 360px;gap:48px;padding:8px 64px 40px;border-bottom:1px solid var(--line)}
+.photo{border:1px solid var(--line);border-radius:16px;aspect-ratio:1;display:grid;place-items:center}.photo img{width:82%}
+.dhero h1{font-size:44px;margin:4px 0 8px}
+.facts{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;margin-top:24px;overflow:hidden}
+.facts div{padding:14px 16px;border-bottom:1px solid var(--line)}.facts div:nth-child(odd){border-right:1px solid var(--line)}.facts div:nth-last-child(-n+2){border-bottom:0}
+.facts small{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}.facts b{font-weight:600}
+.buy{border:1px solid var(--line);border-radius:16px;padding:24px;align-self:start}
+.buy .big{font-size:40px;font-weight:700;letter-spacing:-1px}.buy .per{color:var(--muted)}
+.src{display:flex;gap:8px;align-items:center;margin:14px 0 20px;color:var(--green);font-size:14px;font-weight:500}.src .ic{width:16px;height:16px}
+.buy .btn{width:100%;justify-content:center;margin-top:8px}
+.dsec{padding:40px 64px}.dsec h2{font-size:24px;letter-spacing:-.4px;margin:0 0 4px}.dsec .sub{color:var(--muted);margin:0 0 16px}
+</style></head><body><header class="top"><a class="logo"><span class="mark"></span>Med Finder</a><nav class="nav"><a class="on">Search</a><a class="">Scan prescription</a><a class="">Conditions</a><a class="">Ask</a></nav><a class="btn ghost"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></span>Scan prescription</a></header>
+<div class="crumb"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></span><a>Search results for “dolo 650”</a></div>
+<section class="dhero"><div class="photo"><img src="https://onemg.gumlet.io/a_ignore,w_380,h_380,c_fit,q_auto,f_auto/ko6rsu9xwrdb7hrmmszr.jpg" alt="Dolo 650 pack"></div>
+<div><span class="tag s">No prescription needed</span><h1>Dolo 650 Tablet</h1><div style="color:var(--muted);font-size:17px">Paracetamol 650 mg</div>
+<div class="facts"><div><small>Form</small><b>Tablet</b></div><div><small>Pack</small><b>15 tablets</b></div><div><small>Release</small><b>Immediate</b></div><div><small>Composition</small><b>Paracetamol 650 mg</b></div></div>
+<p style="color:var(--muted);line-height:1.55;margin-top:20px">Composition is taken from the catalog record. Check the strip in your hand: if it says something different, trust the strip.</p></div>
+<aside class="buy"><div class="big">₹25.18</div><div class="per">₹1.68 per tablet · 15 tablets</div><div class="src"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>PharmEasy price, checked 16 Nov 2026</div><a class="btn">Find a pharmacy near me</a><a class="btn ghost">View on PharmEasy</a></aside></section>
+<section class="dsec"><h2>Cheaper brands with the same composition</h2><p class="sub">Paracetamol 650 mg tablet, sorted by price per tablet</p><div class="chart" style="max-width:760px"><div class="bar"><div class="nm">Dolo 650 <small>your brand</small></div><div class="track"><div class="fill ref" style="width:93.3%"></div></div><div class="v">₹1.68</div></div><div class="bar"><div class="nm">Reximol 650 <span class="tag s">Save 48%</span><small>checked 16 Nov</small></div><div class="track"><div class="fill " style="width:48.3%"></div></div><div class="v">₹0.87</div></div><div class="bar"><div class="nm">Nofemol 650 <span class="tag s">Save 26%</span><small>checked 31 Oct</small></div><div class="track"><div class="fill " style="width:68.9%"></div></div><div class="v">₹1.24</div></div><div class="bar"><div class="nm">Pyracron 650 <span class="tag s">Save 14%</span><small>checked 16 Nov</small></div><div class="track"><div class="fill " style="width:80.0%"></div></div><div class="v">₹1.44</div></div><div class="bar"><div class="nm">Paracetamol IP 650 <span class="tag e">Est. 39%</span><small>Jan Aushadhi list price</small></div><div class="track"><div class="fill est" style="width:57.2%"></div></div><div class="v">₹1.03</div></div></div><div class="note" style="max-width:760px"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><span>Same recorded ingredients and strength does not make two medicines interchangeable for you. Ask your doctor or pharmacist before switching.</span></div></section>
+<footer class="legal"><span>Same recorded ingredients and strength does not make two medicines interchangeable for you. Ask your doctor or pharmacist before switching.</span><span>About · Privacy · Terms</span></footer></body></html>

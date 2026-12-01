@@ -1,0 +1,9 @@
+Design the HOME page of Med Finder (see design-system.md for product, content rules and real data). Direction "Health workspace": an app-like dashboard shell, the most product-y and advanced of the options.
+Fonts: Manrope for everything. Colors ONLY: white #FFFFFF, lavender surface #F4F2F9, plum #4B2A7B (primary), ink #1B1624, muted #6B6477, line #E6E2EE, savings green #127A4B, estimate amber #A86400. Radius 12px, 1px borders.
+Layout (desktop 1440): fixed left sidebar 240px on lavender: logo "Med Finder" (plum rounded square with a white cross), nav items with icons Search (active), Scan prescription, Conditions, Ask; at the bottom a small note "Not medical advice. Ask your pharmacist before switching."
+Main area: top: large search field "Search a brand or ingredient" with chips Dolo 650, Pan 40, Augmentin 625.
+Below, a two-column grid:
+Left (wide): panel "Check a prescription" showing an example scanned prescription (label it "Example") as a list of 3 lines: Dolo 650 Tablet — 3 cheaper brands, up to 48% less per tablet (green); Pan 40 Tablet — 1 cheaper brand, up to 78% less (green, Rx badge); Augmentin 625 Duo — "Check prices" link (Rx badge). Plus an upload drop area "Upload a photo or PDF of a prescription".
+Right: panel "Dolo 650, per tablet": a compact ranked list with mini bars: Reximol 650 ₹0.87 Save 48%, Jan Aushadhi Paracetamol IP 650 ₹1.03 Est. 39% (amber, dashed), Nofemol 650 ₹1.24 Save 26%, Pyracron 650 ₹1.44 Save 14%, Dolo 650 ₹1.68 (reference, grey). Footnote "Prices checked 16 Nov 2026 (Nofemol 31 Oct)."
+Below: a row "Conditions" with 4 simple condition chips (Common cold, Fever, Acidity, Headache) linking to the guide.
+Banned: gradients, glass, blobs, all-caps eyebrows, emoji, stock people photos, ratings or testimonials, fake user names or greetings.

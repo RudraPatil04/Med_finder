@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Option C · Neighbourhood chemist</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1E8E4F;--gd:#11643A;--mint:#E4F3E9;--bg:#F5F8F6;--ink:#17231C;--muted:#5E6C64;--line:#DCE5DF;--amber:#B26B00}
+*{box-sizing:border-box}body{margin:0;font-family:Figtree,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+header{background:#fff;display:flex;align-items:center;gap:40px;padding:14px 56px;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:var(--gd)}
+.sign{width:34px;height:34px;border-radius:8px;background:var(--g);display:grid;place-items:center}
+.sign:after{content:"";width:18px;height:18px;background:#fff;clip-path:polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%)}
+nav{display:flex;gap:6px}nav span{padding:8px 14px;border-radius:999px;color:var(--muted);font-weight:500}nav b{padding:8px 14px;border-radius:999px;background:var(--mint);color:var(--gd)}
+.hero{background:var(--gd);color:#fff;padding:52px 56px 64px}
+.hero h1{font-size:46px;margin:0 0 12px;font-weight:800;line-height:1.1}
+.hero p{font-size:18px;opacity:.88;margin:0 0 26px;max-width:34em}
+.search{background:#fff;border-radius:14px;display:flex;padding:6px;max-width:760px}
+.search input{flex:1;border:0;padding:14px 16px;font:inherit;font-size:17px;border-radius:10px}
+.search button{background:var(--g);color:#fff;border:0;border-radius:10px;padding:0 28px;font:inherit;font-weight:700;font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:760px;margin:-34px 56px 0;position:relative}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+.tile b{display:block;font-size:17px;margin-bottom:4px}.tile span{color:var(--muted);font-size:14px}
+main{padding:40px 56px}
+h2{font-size:28px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 20px}
+.ref{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.ref .nm{font-size:20px;font-weight:700}.ref .pp{font-size:22px;font-weight:700;text-align:right}.ref small{color:var(--muted);font-size:13px;display:block;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.top{background:var(--g);color:#fff;padding:10px 16px;font-weight:700;font-size:15px}
+.card.e .top{background:#fff;color:var(--amber);border-bottom:2px dashed var(--amber)}
+.cb{padding:16px;flex:1}.cn{font-weight:700;font-size:19px}.cm{color:var(--muted);font-size:14px;margin:2px 0 14px}
+.unit{font-size:30px;font-weight:800;color:var(--gd)}.unit small{font-size:14px;font-weight:500;color:var(--muted)}
+.card.e .unit{color:var(--ink)}
+.pk{font-size:14px;color:var(--muted);margin-top:4px}
+.ck{border-top:1px solid var(--line);padding:10px 16px;font-size:13px;color:var(--muted)}
+.note{margin-top:20px;background:#fff;border-radius:12px;border:1px solid var(--line);padding:14px 18px;font-size:14px;color:var(--muted)}
+</style></head><body>
+<header><div class="logo"><span class="sign"></span>Med Finder</div><nav><b>Search</b><span>Scan prescription</span><span>Conditions</span><span>Ask</span></nav></header>
+<div class="hero"><h1>Is there a cheaper brand of your medicine?</h1>
+<p>Search the name on your strip. We list brands with the same ingredients and strength, priced per tablet, with the date each price was checked.</p>
+<form class="search"><input placeholder="e.g. Dolo 650, Pan 40, Augmentin 625"><button>Find cheaper</button></form></div>
+<div class="tiles"><div class="tile"><b>Scan a prescription</b><span>Photo or PDF, you confirm each match</span></div><div class="tile"><b>Look up a condition</b><span>30 common conditions explained</span></div><div class="tile"><b>Ask about a medicine</b><span>What's in it, cheaper options</span></div></div>
+<main>
+ <h2>3 cheaper brands of Dolo 650</h2><p class="sub">Paracetamol 650 mg tablet. Same recorded ingredients and strength.</p>
+ <div class="ref"><div><div class="nm">Dolo 650 Tablet</div><small>15 tablets · PharmEasy, checked 16 Nov 2026</small></div><div class="pp">₹1.68 per tablet<small>₹25.18 a strip</small></div></div>
+ <div class="grid">
+  <div class="card"><div class="top">Save 48%</div><div class="cb"><div class="cn">Reximol 650</div><div class="cm">Reximol</div><div class="unit">₹0.87 <small>per tablet</small></div><div class="pk">₹8.70 for 10 tablets</div></div><div class="ck">Price checked 16 Nov 2026</div></div>
+  <div class="card"><div class="top">Save 26%</div><div class="cb"><div class="cn">Nofemol 650</div><div class="cm">Nofemol</div><div class="unit">₹1.24 <small>per tablet</small></div><div class="pk">₹12.41 for 10 tablets</div></div><div class="ck">Price checked 31 Oct 2026</div></div>
+  <div class="card"><div class="top">Save 14%</div><div class="cb"><div class="cn">Pyracron 650</div><div class="cm">Pyracron</div><div class="unit">₹1.44 <small>per tablet</small></div><div class="pk">₹14.40 for 10 tablets</div></div><div class="ck">Price checked 16 Nov 2026</div></div>
+  <div class="card e"><div class="top">Estimated 39% less</div><div class="cb"><div class="cn">Paracetamol IP 650</div><div class="cm">Jan Aushadhi list price</div><div class="unit">₹1.03 <small>per tablet</small></div><div class="pk">₹15.47 for 15 tablets</div></div><div class="ck">Government list, 2026 edition</div></div>
+ </div>
+ <p class="note">Same composition does not mean interchangeable for you. Check with your doctor or pharmacist before switching brands.</p>
+</main>
+</body></html>
