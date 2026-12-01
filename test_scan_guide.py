@@ -266,6 +266,72 @@ class ScanImageTests(unittest.TestCase):
         self.assertIn("upload it in the MRI scan box", check["mismatch"])
 
 
+class FakeSession:
+    def __init__(self, logits):
+        self.logits = logits
+
+    def get_inputs(self):
+        return [type("I", (), {"name": "input"})()]
+
+    def run(self, _outputs, feed):
+        assert feed["input"].shape == (1, 3, 224, 224)
+        return [[self.logits]]
+
+
+LUNG_META = {"classes": ["Bacterial Pneumonia", "Corona Virus Disease", "Normal", "Tuberculosis", "Viral Pneumonia"],
+             "output": "logits", "preprocess": {"size": 224},
+             "test": {"accuracy": 90.0, "recall": {"Tuberculosis": 0.97}}}
+
+
+class LungModelTests(unittest.TestCase):
+    def setUp(self):
+        from PIL import Image
+
+        ocr_service._gemini_rest_until.clear()
+        env = {name: "" for name in ocr_service.GEMINI_KEY_VARIABLES}
+        env.update({report_explainer.AI_FLAG: "", "GEMINI_REPORT_MODEL": "", "GEMINI_API_KEY": "test-key"})
+        p = mock.patch.dict(os.environ, env)
+        p.start()
+        self.addCleanup(p.stop)
+        self.image = Image.new("RGB", (60, 60), "black")
+
+    def run_with(self, logits, answer):
+        from backend import lung_model
+
+        with mock.patch.object(lung_model, "enabled", return_value=True), \
+                mock.patch.object(lung_model, "_load", return_value=(FakeSession(logits), LUNG_META)), \
+                mock.patch("requests.post", return_value=gemini_response(answer)):
+            return report_explainer.explain("", [self.image], expected="xray")
+
+    def test_off_by_default(self):
+        from backend import lung_model
+
+        with mock.patch.dict(os.environ, {lung_model.MODEL_ENV: ""}):
+            self.assertFalse(lung_model.enabled())
+            self.assertIsNone(lung_model.check(self.image))
+
+    def test_chest_xray_gets_model_match_and_card(self):
+        chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part="chest")
+        result = self.run_with([0, 0, 0, 5, 0], chest)
+        m = result["lung_model"]
+        self.assertIn("Tuberculosis", m["headline"])
+        self.assertEqual(m["condition"]["key"], "tuberculosis")
+        self.assertIn("held-out test", m["label"])
+        self.assertEqual(m["classes"][0]["test_recall"], 0.97)
+
+    def test_no_disease_class_is_never_called_normal(self):
+        chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part="chest")
+        m = self.run_with([0, 0, 5, 0, 0], chest)["lung_model"]
+        self.assertNotIn("normal", m["headline"].lower())
+        self.assertIn("does not mean the X-ray is normal", m["advice"])
+        self.assertNotIn("condition", m)
+        self.assertTrue(all("normal" not in c["name"].lower() for c in m["classes"]))
+
+    def test_wrist_xray_does_not_run_lung_model(self):
+        result = self.run_with([0, 0, 0, 5, 0], FRACTURE_IMAGE)
+        self.assertNotIn("lung_model", result)
+
+
 class LiveCheckFixTests(unittest.TestCase):
     def test_fracture_report_gets_fracture_card(self):
         with mock.patch.dict(os.environ, {n: "" for n in ocr_service.GEMINI_KEY_VARIABLES}):

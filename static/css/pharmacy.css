@@ -1354,3 +1354,11 @@ h1, h2, h3, h4 {
     .scan-uploads { grid-template-columns: 1fr; }
     .scan-upload { padding: 18px 16px; }
 }
+.lung-model { margin-top: 16px; }
+.lm-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.lm-list li { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(80px, 2fr) 44px; gap: 4px 12px; align-items: center; }
+.lm-bar { height: 8px; border-radius: 99px; background: #E4ECEE; overflow: hidden; }
+.lm-bar span { display: block; height: 100%; background: var(--teal); }
+.lm-pct { font-weight: 600; text-align: right; }
+.lm-recall { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; margin-top: -4px; }
+@media (max-width: 520px) { .lm-list li { grid-template-columns: 1fr 52px; } .lm-bar { grid-column: 1 / -1; grid-row: 2; } }

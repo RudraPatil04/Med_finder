@@ -22,7 +22,7 @@ import os
 import re
 import time
 
-from backend import ocr_service, scan_conditions, scan_guide, scan_image
+from backend import lung_model, ocr_service, scan_conditions, scan_guide, scan_image
 
 AI_FLAG = "MEDFINDER_AI_REPORTS"
 AI_TIMEOUT_SECONDS = 35.0
@@ -255,8 +255,15 @@ def explain(text="", images=None, expected=None):
             result["ai_status"] = "unavailable"
         elif checked["kind"] == "scan_image":
             result.update(kind="scan_image", ai_status="ok", image_check=checked,
-                          image_label=("AI aid from Gemini, not a diagnosis. No model was trained for this; "
-                                       "it can miss problems or see ones that are not there."))
+                          image_label=("AI aid from Gemini, not a diagnosis. Gemini is a general AI, not trained "
+                                       "on scans; it can miss problems or see ones that are not there."))
+            if expected in (None, "xray") and checked["modality"] in ("xray", "unknown") \
+                    and lung_model.is_chest(checked):
+                second = lung_model.check(images[0])
+                if second:
+                    if second["card_key"] and "condition" not in checked:
+                        second["condition"] = scan_conditions.card(second["card_key"])
+                    result["lung_model"] = second
             return result
         elif checked["kind"] == "report" and len(checked["report_text"].strip()) >= MIN_REPORT_CHARS:
             text = checked["report_text"].strip()[:MAX_REPORT_CHARS]

@@ -130,9 +130,29 @@
         return html;
     }
 
+    function lungBlock(m) {
+        if (!m) return "";
+        var rows = (m.classes || []).map(function (c) {
+            var pct = Math.max(0, Math.min(100, Number(c.percent) || 0));
+            return '<li><span class="lm-name">' + esc(c.name) + "</span>" +
+                '<span class="lm-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span>' +
+                '<span class="lm-pct">' + pct + "%</span>" +
+                (c.test_recall != null ? '<small class="lm-recall">finds ' + esc(Math.round(c.test_recall * 100)) + "% of these in testing</small>" : "") +
+                "</li>";
+        }).join("");
+        return '<article class="report-card lung-model">' +
+            '<p class="report-tag">' + esc(m.label) + "</p>" +
+            '<h3 class="ic-headline">' + esc(m.headline) + "</h3>" +
+            '<p class="ic-advice">' + esc(m.advice) + "</p>" +
+            '<h4>How closely it matches each class</h4><ul class="lm-list">' + rows + "</ul>" +
+            (m.external_note ? '<p class="ic-why"><span class="icon icon-info" aria-hidden="true"></span>' + esc(m.external_note) + "</p>" : "") +
+            "</article>" +
+            (m.condition ? '<h3 class="report-sub">About this match: what to do next</h3>' + conditionCard(m.condition, true) : "");
+    }
+
     function render(data) {
         if (data.kind === "scan_image" && data.image_check) {
-            result.innerHTML = imageBlock(data) +
+            result.innerHTML = imageBlock(data) + lungBlock(data.lung_model) +
                 '<p class="report-disclaimer" role="note"><span class="icon icon-shield" aria-hidden="true"></span>' +
                 "<span><strong>Not a diagnosis.</strong> " + esc(data.disclaimer) + " " + esc(data.urgent_note) + "</span></p>";
             result.hidden = false;
