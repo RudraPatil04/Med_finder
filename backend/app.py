@@ -85,6 +85,31 @@ def disease_page():
     return render_template("disease_guidance.html")
 
 
+@app.route("/scans")
+@app.route("/mri")
+@app.route("/scan-reports")
+def scans_page():
+    """Simple X-ray and MRI upload page, plus a paste-a-report explainer."""
+    from backend.report_explainer import ai_enabled
+    from backend.scan_guide import get_guide
+
+    looks_for = {
+        "xray": "Looks for signs of a broken or cracked bone, and lung problems: pneumonia, TB, "
+                "fluid around the lung, collapsed lung, a spot in the lung. Also joint wear.",
+        "mri": "Looks for signs of a slipped disc, narrowing of the spinal canal, knee ligament tear, "
+               "multiple sclerosis, brain tumour or stroke.",
+    }
+    boxes = [
+        {"id": "xray", "title": "X-ray", "short": "X-ray", "icon": "icon-zap", "looks_for": looks_for["xray"]},
+        {"id": "mri", "title": "MRI scan", "short": "MRI", "icon": "icon-activity", "looks_for": looks_for["mri"]},
+        {"id": "report", "title": "Scan report", "short": "report", "icon": "icon-file",
+         "looks_for": "The written report from the radiologist (X-ray, CT, MRI or ultrasound). We explain it in plain "
+                      "words, list the key findings and say what to ask your doctor.",
+         "add_label": "Add report photo or PDF", "button": "Explain report", "paste": True},
+    ]
+    return render_template("scan_guide.html", guide=get_guide(), ai_reports=ai_enabled(), upload_boxes=boxes)
+
+
 @app.route("/assistant")
 def assistant_page():
     """Render AI health assistant chat interface."""
@@ -134,6 +159,8 @@ if __name__ == "__main__":
     import threading
     from backend.services.search_ranking import warm_up
     threading.Thread(target=warm_up, daemon=True).start()
+    from backend.disease_service import get_all_guides_enriched
+    threading.Thread(target=get_all_guides_enriched, daemon=True).start()
 
     app.run(
         host="127.0.0.1",

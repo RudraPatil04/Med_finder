@@ -10,6 +10,7 @@
         rxOnly: false,
         page: 1,
         pageSize: 12,
+        query: "",
         searchRequestId: 0
     };
 
@@ -276,6 +277,7 @@
         const runSearchSoon = debounce(function () {
             const query = input.value.trim();
             if (query.length >= 2) runSearch(query);
+            else if (!query) showSearchPrompt();
         }, 280);
         input.addEventListener("input", runSearchSoon);
 
@@ -318,56 +320,107 @@
 
         document.getElementById("pagination").addEventListener("click", function (event) {
             const button = event.target.closest("button");
-            if (!button) return;
+            if (!button || button.disabled) return;
             if (button.hasAttribute("data-page-next")) {
                 state.page += 1;
+            } else if (button.hasAttribute("data-page-prev")) {
+                state.page -= 1;
             } else {
                 state.page = Number(button.dataset.page || 1);
             }
             renderSearchResults();
+            const panel = document.querySelector(".results-panel");
+            if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+
+        // Example searches in the empty / no-results states.
+        document.getElementById("searchResults").addEventListener("click", function (event) {
+            const button = event.target.closest("[data-example-query]");
+            if (!button) return;
+            const query = button.getAttribute("data-example-query");
+            input.value = query;
+            runSearch(query);
         });
 
         if (initialQuery) {
             runSearch(initialQuery);
         } else {
-            loadCheapestForSearch();
+            showSearchPrompt();
         }
     }
 
-    async function loadCheapestForSearch() {
-        const container = document.getElementById("searchResults");
-        clearCheaperAlternatives();
-        container.innerHTML = skeletonCards(6);
-        const data = await fetchJson("/api/cheapest");
-        if (!data || !data.success) {
-            container.innerHTML = emptyState("Search is ready", "Enter a medicine name, brand, or composition.");
-            return;
+    // Brands known to return results and a price comparison in the demo
+    // catalog. Ciplox / Cifran are left out: their rows are mislabelled.
+    const EXAMPLE_SEARCHES = ["Aceforce", "Dolo 650", "Telma 40", "Pan 40", "Azithral 500", "Metformin"];
+
+    function exampleSearchButtons() {
+        return '<div class="example-searches" role="group" aria-label="Example searches"><span>Try:</span>' +
+            EXAMPLE_SEARCHES.map(function (q) {
+                return '<button type="button" data-example-query="' + escapeHtml(q) + '">' + escapeHtml(q) + '</button>';
+            }).join("") + '</div>';
+    }
+
+    function resetSearchResults() {
+        state.medicines = [];
+        state.filtered = [];
+        state.page = 1;
+        const pagination = document.getElementById("pagination");
+        if (pagination) {
+            pagination.hidden = true;
+            pagination.innerHTML = "";
         }
-        state.medicines = data.data;
-        filterResults();
+    }
+
+    // No query typed: no list, no count, no pages, just a prompt.
+    function showSearchPrompt() {
+        state.searchRequestId += 1; // drop any search still in flight
+        resetSearchResults();
+        clearCheaperAlternatives();
+        renderSearchCorrection(null);
+        renderSearchNotice(null);
+        setText("resultCount", "Search for a medicine");
+        document.getElementById("searchResults").innerHTML =
+            '<div class="empty-state panel surface-only"><span class="feature-icon"><span class="icon icon-search"></span></span>' +
+            '<h2>Search for a medicine</h2>' +
+            '<p>Type a brand name, a composition (such as paracetamol) or what it is used for. ' +
+            'Results show the price, pack size and form of each product.</p>' +
+            exampleSearchButtons() + '</div>';
+    }
+
+    function noResultsState(query) {
+        return '<div class="empty-state panel surface-only"><span class="feature-icon"><span class="icon icon-search"></span></span>' +
+            '<h2>No medicines found' + (query ? ' for "' + escapeHtml(query) + '"' : '') + '</h2>' +
+            '<p>Check the spelling, or search by brand name or ingredient.</p>' +
+            exampleSearchButtons() + '</div>';
     }
 
     async function runSearch(query, exact) {
         const container = document.getElementById("searchResults");
         const count = document.getElementById("resultCount");
         if (!query) {
-            loadCheapestForSearch();
+            showSearchPrompt();
             return;
         }
 
+        state.query = query;
         container.innerHTML = skeletonCards(6);
         count.textContent = "Searching…";
+        const pagination = document.getElementById("pagination");
+        if (pagination) pagination.hidden = true;
         const requestId = ++state.searchRequestId;
         const data = await fetchJson("/api/search?q=" + encodeURIComponent(query) + (exact ? "&exact=1" : ""));
         // Ignore older responses when a user types a more specific query quickly.
         if (requestId !== state.searchRequestId) return;
         renderSearchCorrection(data && data.corrected_query, query);
         if (!data || !data.success) {
-            container.innerHTML = emptyState("No results found", "Try a medicine name, brand, or composition.");
+            resetSearchResults();
+            renderSearchNotice(null);
+            clearCheaperAlternatives();
+            container.innerHTML = noResultsState(query);
             count.textContent = "0 results";
             return;
         }
-        state.medicines = data.data;
+        state.medicines = data.data || [];
         state.page = 1;
         renderSearchNotice(data.notice, data.related);
         filterResults();
@@ -495,19 +548,17 @@
                 const dateLabel = observed
                     ? 'List dated ' + observed + (item.price_is_current ? '' : ' (over a year old)')
                     : (item.edition ? 'Edition ' + item.edition + ', list date not published' : 'List date not published');
+                const pill = item.price_is_current && Number(item.savings_percent || 0) > 0
+                    ? '<small class="savings-badge ' + savingsClass(item.savings_percent) + '">Save ' + Number(item.savings_percent).toFixed(0) + '%</small>'
+                    : Number(item.estimated_savings_percent || 0) > 0
+                        ? '<small class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</small>'
+                        : '';
                 return '<div class="cheaper-item cheaper-item-static">' +
                     '<div class="cheaper-copy"><strong>' + escapeHtml(item.product_name || 'Generic product') + '</strong>' +
                     '<small>' + escapeHtml(item.composition || 'Same recorded composition') + ' · ' + escapeHtml(item.pack || 'Pack unknown') + '</small>' +
                     '<small>' + escapeHtml(dateLabel) + '</small></div>' +
-                    '<div class="cheaper-price"><span>Rs. ' + formatPrice(item.price) + '</span>' +
-                    (unitLabel ? '<small>' + escapeHtml(unitLabel) + '</small>' : '') +
-                    (item.price_is_current && Number(item.savings_percent || 0) > 0
-                        ? '<small class="savings-badge ' + savingsClass(item.savings_percent) + '">' + Number(item.savings_percent).toFixed(0) + '% lower per unit</small>'
-                        : Number(item.estimated_savings_percent || 0) > 0
-                            ? '<small class="savings-badge estimated">Est. ' + Number(item.estimated_savings_percent).toFixed(0) + '% lower per unit</small>'
-                            : '') +
-                    '<small>Jan Aushadhi list price</small>' +
-                    '</div></div>';
+                    cheaperPriceBlock(item.price, pill, 'Jan Aushadhi list price', unitLabel) +
+                    '</div>';
             }).join('') + '</div></div>';
 
         panel.innerHTML = catalogHtml + referenceHtml;
@@ -532,6 +583,16 @@
             '<button type="button" data-sort="pack" aria-pressed="false">Pack price</button></div>';
     }
 
+    // One price column for every card, always in the same order:
+    // price, saving pill, where the price comes from, price per unit.
+    function cheaperPriceBlock(price, pill, source, unitLabel) {
+        return '<div class="cheaper-price"><span class="cheaper-amount">Rs. ' + formatPrice(price) + '</span>' +
+            (pill || '') +
+            '<small class="cheaper-source">' + escapeHtml(source) + '</small>' +
+            (unitLabel ? '<small class="cheaper-unit">' + escapeHtml(unitLabel) + '</small>' : '') +
+            '</div>';
+    }
+
     function renderCheaperItems(items, priceKnown, mode) {
         const badges = alternativeBadges(items, priceKnown);
         return sortAlternatives(items, mode).map(function (item) {
@@ -539,22 +600,24 @@
                 ? 'Rs. ' + formatUnitPrice(item.price_per_unit_value) + ' per unit'
                 : (item.savings_basis === 'per pack' ? 'Same pack size' : '');
             const labels = badges[String(item.id)] || [];
+            const verified = priceKnown && item.savings_reliable;
+            const pill = verified
+                ? '<small class="savings-badge ' + savingsClass(item.savings_percent) + '">Save ' + Number(item.savings_percent).toFixed(0) + '%</small>'
+                : Number(item.estimated_savings_percent || 0) > 0
+                    ? '<small class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</small>'
+                    : '';
+            const checked = verified ? formatDateValue(item.price_checked_at) : '';
+            const source = verified ? (checked ? 'Checked ' + checked : 'Recently checked price') : 'Catalog price (unverified)';
             return '<a class="cheaper-item" href="/medicine/' + encodeURIComponent(item.id) + '">' +
                 '<div class="cheaper-copy"><strong>' + escapeHtml(item.medicine_name) + '</strong>' +
                 '<small>' + escapeHtml(item.brand_name || item.manufacturer || 'Same composition') +
                 ' · ' + escapeHtml(item.pack_size || 'Pack unknown') + '</small>' +
+                '</div>' +
+                cheaperPriceBlock(item.price, pill, source, unitLabel) +
                 (labels.length ? '<span class="pick-badges">' + labels.map(function (label) {
                     return '<span class="pick-badge' + (label === 'Verified saving' ? ' verified' : '') + '">' + escapeHtml(label) + '</span>';
                 }).join('') + '</span>' : '') +
-                '</div>' +
-                '<div class="cheaper-price"><span>Rs. ' + formatPrice(item.price) + '</span>' +
-                (priceKnown && item.savings_reliable
-                    ? '<small class="savings-badge ' + savingsClass(item.savings_percent) + '">Save ' + Number(item.savings_percent).toFixed(0) + '%</small>'
-                    : (Number(item.estimated_savings_percent || 0) > 0
-                        ? '<small class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</small>'
-                        : '') + '<small>Catalog price (unverified)</small>') +
-                (unitLabel ? '<small>' + escapeHtml(unitLabel) + '</small>' : '') +
-                '</div></a>';
+                '</a>';
         }).join('');
     }
 
@@ -703,17 +766,23 @@
         const pagination = document.getElementById("pagination");
         if (!container) return;
 
-        count.textContent = state.filtered.length + (state.filtered.length === 1 ? " result" : " results");
         container.classList.toggle("list-mode", state.view === "list");
         container.dataset.viewMode = state.view;
 
-        if (!state.filtered.length) {
+        const total = state.filtered.length;
+        if (!total) {
+            count.textContent = "0 results";
             container.innerHTML = state.medicines.length
                 ? emptyState("No medicines match these filters", "Try another form, or move the price slider to Any price.")
-                : emptyState("No medicines found", "Check the spelling, or search by brand or ingredient.");
+                : noResultsState(state.query);
             pagination.hidden = true;
+            pagination.innerHTML = "";
             return;
         }
+
+        // Only pages that hold results exist; keep the current page inside them.
+        const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+        state.page = Math.min(Math.max(1, Math.floor(Number(state.page) || 1)), totalPages);
 
         const start = (state.page - 1) * state.pageSize;
         const pageItems = state.filtered.slice(start, start + state.pageSize);
@@ -721,16 +790,25 @@
             return state.view === "list" ? renderMedicineRow(item, index) : renderMedicineCard(item, index);
         }).join("");
 
-        pagination.hidden = state.filtered.length <= state.pageSize;
-        pagination.querySelectorAll("[data-page]").forEach(function (button) {
-            const isCurrent = Number(button.dataset.page) === state.page;
-            button.classList.toggle("active", isCurrent);
-            if (isCurrent) {
-                button.setAttribute("aria-current", "page");
-            } else {
-                button.removeAttribute("aria-current");
-            }
-        });
+        const noun = total === 1 ? " result" : " results";
+        count.textContent = totalPages > 1
+            ? "Showing " + (start + 1) + "–" + (start + pageItems.length) + " of " + total + noun
+            : total + noun;
+
+        if (totalPages <= 1) {
+            pagination.hidden = true;
+            pagination.innerHTML = "";
+            return;
+        }
+        let html = '<button type="button" data-page-prev' + (state.page === 1 ? " disabled" : "") + '>Previous</button>';
+        for (let page = 1; page <= totalPages; page += 1) {
+            const current = page === state.page;
+            html += '<button type="button" data-page="' + page + '" aria-label="Page ' + page + '"' +
+                (current ? ' class="active" aria-current="page"' : "") + ">" + page + "</button>";
+        }
+        html += '<button type="button" data-page-next' + (state.page === totalPages ? " disabled" : "") + '>Next</button>';
+        pagination.innerHTML = html;
+        pagination.hidden = false;
     }
 
     function setupMedicineDetail() {
@@ -1021,89 +1099,475 @@
         const list = document.getElementById("diseaseList");
         const detail = document.getElementById("diseaseDetail");
         const input = document.getElementById("diseaseSearchInput");
+        const form = document.getElementById("diseaseSearchForm");
+        const status = document.getElementById("diseaseStatus");
         if (!list || !detail) return;
 
-        const diseases = [
-            {
-                id: "diabetes",
-                name: "Type 2 Diabetes",
-                category: "Endocrine",
-                severity: "Chronic",
-                emergency: "Seek immediate care if blood sugar is very high or symptoms of ketoacidosis appear.",
-                symptoms: ["Frequent urination", "Increased thirst", "Fatigue", "Blurred vision"],
-                causes: ["Insulin resistance", "Genetics", "Obesity", "Sedentary lifestyle"],
-                lifestyle: ["30 min daily exercise", "Weight management", "Stress control", "Regular checkups"],
-                diet: ["Whole grains", "Leafy vegetables", "Lean protein", "Avoid sugary drinks"]
-            },
-            {
-                id: "hypertension",
-                name: "Hypertension",
-                category: "Cardiovascular",
-                severity: "Chronic",
-                emergency: "Blood pressure above 180/120 with symptoms needs emergency care.",
-                symptoms: ["Headache", "Dizziness", "Chest tightness", "Often asymptomatic"],
-                causes: ["High sodium diet", "Stress", "Obesity", "Genetics"],
-                lifestyle: ["Reduce salt", "Regular exercise", "Sleep 7 to 8 hours", "Monitor BP weekly"],
-                diet: ["DASH diet", "Potassium-rich foods", "Reduce processed foods"]
-            },
-            {
-                id: "asthma",
-                name: "Asthma",
-                category: "Respiratory",
-                severity: "Chronic",
-                emergency: "Blue lips or inability to speak requires urgent care.",
-                symptoms: ["Wheezing", "Shortness of breath", "Chest tightness", "Coughing at night"],
-                causes: ["Allergens", "Air pollution", "Genetics"],
-                lifestyle: ["Avoid triggers", "Use spacer with inhaler", "Vaccinate against flu"],
-                diet: ["Vitamin D-rich foods", "Omega-3", "Avoid sulfite foods"]
-            }
-        ];
+        let diseases = [];
+        let savedTopics = 0;
+        let active = null;
+        let requestId = 0;
+        let listRequestId = 0;
 
-        let active = diseases[0].id;
-        renderDiseaseList(diseases);
-        renderDiseaseDetail(diseases[0]);
-
-        input.addEventListener("input", function () {
-            const query = input.value.trim().toLowerCase();
-            renderDiseaseList(diseases.filter((d) => d.name.toLowerCase().includes(query)));
-        });
-
-        list.addEventListener("click", async function (event) {
-            const button = event.target.closest("button");
-            if (!button) return;
-            active = button.dataset.id;
-            list.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-            button.classList.add("active");
-
-            const apiData = await fetchJson("/api/disease?q=" + encodeURIComponent(button.dataset.name || ""));
-            if (apiData && apiData.success && apiData.data) {
-                renderDiseaseDetail(apiData.data);
+        list.innerHTML = '<p class="empty-copy">Loading conditions…</p>';
+        fetchJson("/api/disease").then(function (apiData) {
+            diseases = apiData && apiData.success && Array.isArray(apiData.all) ? apiData.all : [];
+            savedTopics = apiData && apiData.saved_topics ? Number(apiData.saved_topics.count) || 0 : 0;
+            if (!diseases.length) {
+                list.innerHTML = '<p class="empty-copy">Condition guidance could not be loaded. Please refresh the page.</p>';
+                announce("Condition guidance could not be loaded.");
                 return;
             }
-            renderDiseaseDetail(diseases.find((d) => d.id === active) || diseases[0], true);
+            const initial = new URLSearchParams(window.location.search).get("q");
+            if (initial && input) {
+                input.value = initial;
+                filterList();
+                lookUp();
+                return;
+            }
+            showDisease(diseases[0]);
+            renderDiseaseList(diseases);
+            announce(diseases.length + " detailed guides" +
+                (savedTopics ? " and " + savedTopics + " MedlinePlus topics" : "") + " available.");
         });
 
-        function renderDiseaseList(items) {
-            list.innerHTML = items.map(function (d) {
-                return '<button type="button" class="' + (d.id === active ? "active" : "") + '" data-id="' + d.id + '" data-name="' + escapeHtml(d.name) + '">' +
-                    '<strong>' + escapeHtml(d.name) + '</strong><small>' + escapeHtml(d.category) + ' | ' + escapeHtml(d.severity) + '</small></button>';
-            }).join("") || '<p class="empty-copy">No matching conditions.</p>';
+        // Live suggestions under the search box: curated guides, saved topics and related spellings.
+        const suggest = document.getElementById("diseaseSuggest");
+        let suggestItems = [];
+        let suggestIndex = -1;
+        let suggestRequestId = 0;
+
+        function closeSuggest() {
+            if (!suggest) return;
+            suggest.hidden = true;
+            suggest.innerHTML = "";
+            suggestItems = [];
+            suggestIndex = -1;
+            if (input) input.setAttribute("aria-expanded", "false");
         }
 
-        function renderDiseaseDetail(d, fallback) {
-            const note = fallback ? '<p class="subline">Showing general guidance for this condition.</p>' : "";
+        function paintSuggest() {
+            if (!suggest) return;
+            suggest.innerHTML = suggestItems.map(function (item, i) {
+                return '<li role="option" id="suggest-' + i + '" data-index="' + i + '" aria-selected="' + (i === suggestIndex) + '"' +
+                    (i === suggestIndex ? ' class="active"' : '') + '><strong>' + escapeHtml(item.name) + '</strong>' +
+                    '<small>' + escapeHtml(item.category || "") + '</small></li>';
+            }).join("");
+            suggest.hidden = !suggestItems.length;
+            if (input) {
+                input.setAttribute("aria-expanded", String(!!suggestItems.length));
+                if (suggestIndex >= 0) input.setAttribute("aria-activedescendant", "suggest-" + suggestIndex);
+                else input.removeAttribute("aria-activedescendant");
+            }
+        }
+
+        const loadSuggestions = debounce(async function (query) {
+            const mine = ++suggestRequestId;
+            const response = await fetchJson("/api/disease/search?q=" + encodeURIComponent(query));
+            if (mine !== suggestRequestId || query !== currentQuery()) return;
+            suggestItems = response && response.success && Array.isArray(response.data) ? response.data.slice(0, 8) : [];
+            suggestIndex = -1;
+            paintSuggest();
+            if (suggestItems.length) announce(suggestItems.length + " suggestions. Use the arrow keys to choose.");
+        }, 150);
+
+        function chooseSuggestion(item) {
+            if (!item) return;
+            const siblings = suggestItems.slice();
+            closeSuggest();
+            if (input) input.value = item.name;
+            suggestRequestId++;
+            listRequestId++;
+            active = item.id;
+            renderDiseaseList(siblings, item.name);
+            const curated = diseases.find((x) => x.id === item.id);
+            if (curated) {
+                showDisease(curated);
+                announce("Showing guidance for " + curated.name + ".");
+            } else {
+                openById(item.id);
+            }
+        }
+
+        if (suggest) {
+            suggest.addEventListener("mousedown", function (event) {
+                const li = event.target.closest("li[data-index]");
+                if (!li) return;
+                event.preventDefault();
+                chooseSuggestion(suggestItems[Number(li.dataset.index)]);
+            });
+        }
+        if (input) {
+            input.addEventListener("input", function () {
+                const query = currentQuery();
+                if (query.length < 2) {
+                    suggestRequestId++;
+                    closeSuggest();
+                } else {
+                    loadSuggestions(query);
+                }
+            });
+            input.addEventListener("keydown", function (event) {
+                if (!suggestItems.length) return;
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const step = event.key === "ArrowDown" ? 1 : -1;
+                    suggestIndex = (suggestIndex + step + suggestItems.length + 1) % (suggestItems.length + 1);
+                    if (suggestIndex === suggestItems.length) suggestIndex = -1;
+                    paintSuggest();
+                } else if (event.key === "Enter" && suggestIndex >= 0) {
+                    event.preventDefault();
+                    chooseSuggestion(suggestItems[suggestIndex]);
+                } else if (event.key === "Escape") {
+                    closeSuggest();
+                }
+            });
+            input.addEventListener("blur", function () { setTimeout(closeSuggest, 120); });
+        }
+
+        if (input) input.addEventListener("input", filterList);
+        if (form) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                suggestRequestId++;
+                closeSuggest();
+                lookUp();
+            });
+        }
+
+        list.addEventListener("click", function (event) {
+            const button = event.target.closest("button");
+            if (!button) return;
+            if (button.dataset.lookup) {
+                lookUp();
+                return;
+            }
+            const d = diseases.find((x) => x.id === button.dataset.id);
+            if (d) {
+                showDisease(d);
+                list.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === button));
+                announce("Showing guidance for " + d.name + ".");
+            } else if (button.dataset.id) {
+                list.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === button));
+                openById(button.dataset.id);
+            }
+        });
+
+        detail.addEventListener("click", function (event) {
+            const button = event.target.closest("[data-show-id]");
+            if (!button) return;
+            const d = diseases.find((x) => x.id === button.dataset.showId);
+            if (!d) {
+                openById(button.dataset.showId);
+                return;
+            }
+            if (d) {
+                if (input) input.value = "";
+                showDisease(d);
+                renderDiseaseList(diseases);
+                announce("Showing guidance for " + d.name + ".");
+            }
+        });
+
+        function currentQuery() {
+            return input ? input.value.trim().toLowerCase().replace(/\s+/g, " ") : "";
+        }
+
+        // Mirrors match_tier() in backend/disease_service.py.
+        function matchTier(d, query) {
+            if (!query) return 9;
+            const keywords = Array.isArray(d.keywords) ? d.keywords : [];
+            const name = String(d.name || "").toLowerCase();
+            if (d.id === query || name === query || keywords.indexOf(query) >= 0) return 0;
+            const nameWords = name.match(/[a-z0-9']+/g) || [];
+            const queryWords = query.match(/[a-z0-9']+/g) || [];
+            if ((queryWords.length && queryWords.every((w) => nameWords.indexOf(w) >= 0))
+                || keywords.some((k) => k.indexOf(query) === 0)) return 1;
+            const startsWord = new RegExp("\\b" + query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+            if (startsWord.test(name) || startsWord.test(String(d.category || "").toLowerCase())
+                || keywords.some((k) => startsWord.test(k))) return 2;
+            if ((d.symptoms || []).some((sym) => startsWord.test(String(sym).toLowerCase()))) return 3;
+            return null;
+        }
+
+        function matchingDiseases(query) {
+            return diseases
+                .map((d, i) => ({ d: d, i: i, tier: matchTier(d, query) }))
+                .filter((x) => x.tier !== null)
+                .sort((x, y) => x.tier - y.tier || x.i - y.i)
+                .map((x) => x.d);
+        }
+
+        // The list shows curated guides at once, then adds saved MedlinePlus topics from the server.
+        const loadSavedMatches = debounce(async function (query) {
+            const mine = ++listRequestId;
+            const response = await fetchJson("/api/disease/search?q=" + encodeURIComponent(query));
+            if (mine !== listRequestId || query !== currentQuery()) return;
+            const items = response && response.success && Array.isArray(response.data) ? response.data : [];
+            if (!items.length) return;
+            const local = matchingDiseases(query);
+            const shown = new Set(local.map((d) => d.id));
+            const merged = local.concat(items.filter((x) => !shown.has(x.id)));
+            renderDiseaseList(merged, query);
+            announce(merged.length + (merged.length === 1 ? " condition matches." : " conditions match."));
+        }, 200);
+
+        async function openById(id) {
+            const mine = ++requestId;
+            active = id;
+            detail.innerHTML = '<article class="disease-hero"><p class="subline">Loading…</p></article>';
+            const response = await fetchJson("/api/disease?id=" + encodeURIComponent(id));
+            if (mine !== requestId) return;
+            if (response && response.success && response.data) {
+                showDisease(response.data, response.matches);
+                announce("Showing guidance for " + response.data.name + ".");
+            }
+        }
+
+        function filterList() {
+            const query = currentQuery();
+            const matches = matchingDiseases(query);
+            renderDiseaseList(matches, query);
+            if (query) loadSavedMatches(query);
+            if (query) {
+                announce(matches.length
+                    ? matches.length + (matches.length === 1 ? " condition matches." : " conditions match.")
+                    : "No guide in the list. Press Enter to look it up.");
+            }
+        }
+
+        async function lookUp() {
+            const query = currentQuery();
+            if (!query) return;
+            // Strong curated matches (name or keyword) are answered here; anything weaker asks the
+            // server, which may hold a saved MedlinePlus topic with that exact title.
+            const local = matchingDiseases(query);
+            if (local.length && matchTier(local[0], query) <= 1 && !/(pain|ache|aches|problem|trouble)/.test(query) && query !== "weakness") {
+                showDisease(local[0]);
+                renderDiseaseList(local, query);
+                announce("Showing guidance for " + local[0].name + ".");
+                return;
+            }
+            const mine = ++requestId;
+            active = null;
+            detail.innerHTML = '<article class="disease-hero"><p class="subline">Looking up “' + escapeHtml(query) + '”…</p></article>';
+            announce("Looking up " + query + ".");
+            const response = await fetchJson("/api/disease?q=" + encodeURIComponent(query));
+            if (mine !== requestId) return;
+            if (response && response.success && response.data) {
+                showDisease(response.data, response.matches);
+                announce(response.data.ai_generated
+                    ? "Showing AI-generated general information for " + response.data.name + "."
+                    : "Showing guidance for " + response.data.name + ".");
+                return;
+            }
+            if (local.length) {
+                showDisease(local[0]);
+                renderDiseaseList(local, query);
+                announce("Showing guidance for " + local[0].name + ".");
+                return;
+            }
+            renderNoGuide(query);
+            announce("We don't have a guide for " + query + " yet.");
+        }
+
+        function renderNoGuide(query) {
+            const popular = ["common_cold", "viral_fever", "headache", "allergy", "gerd", "diarrhea"]
+                .map((id) => diseases.find((d) => d.id === id)).filter(Boolean);
             detail.innerHTML =
                 '<article class="disease-hero">' +
+                '<h2>We don’t have a guide for “' + escapeHtml(query) + '” yet</h2>' +
+                '<p class="subline">We searched ' + diseases.length + ' detailed guides' + (savedTopics ? ' and ' + savedTopics + ' MedlinePlus health topics' : '') +
+                '. Try another name for the condition, pick one from the list, or ask a doctor or pharmacist about your symptoms.</p>' +
+                '<div class="badge-row disease-chips">' + popular.map((d) =>
+                    '<button type="button" class="badge" data-show-id="' + escapeHtml(d.id) + '">' + escapeHtml(d.name) + '</button>').join("") +
+                '</div></article>';
+        }
+
+        function renderDiseaseList(items, query) {
+            list.innerHTML = items.map(function (d) {
+                return '<button type="button" class="' + (d.id === active ? "active" : "") + '" data-id="' + escapeHtml(d.id) + '">' +
+                    '<strong>' + escapeHtml(d.name) + '</strong><small>' + escapeHtml(d.category) + ' | ' +
+                    escapeHtml(d.severity || (d.source === "MedlinePlus" ? "MedlinePlus topic" : "Guide")) + '</small></button>';
+            }).join("") || (query
+                ? '<p class="empty-copy">No guide in the list for “' + escapeHtml(query) + '”.</p>' +
+                  '<button type="button" class="btn btn-outline btn-block" data-lookup="1">Look it up</button>'
+                : '<p class="empty-copy">No matching conditions.</p>');
+        }
+
+        function showDisease(d, matches) {
+            active = d.id;
+            const ai = !!d.ai_generated;
+            const hasRelief = Array.isArray(d.relief) && d.relief.length > 0;
+            const sections = Array.isArray(d.sections) ? d.sections : [];
+            // Conditions with no catalog medicines get one clear line next to the hospital button.
+            const noOtc = !hasRelief;
+            const customNote = !hasRelief && d.medicine_note && d.medicine_note !== NO_OTC_NOTE;
+            detail.innerHTML =
+                emergencyBanner(d.emergency_contacts, d.hospital_map, noOtc) +
+                '<article class="disease-hero">' +
                 '<div class="badge-row"><span class="badge">' + escapeHtml(d.category || "Guidance") + '</span><span class="badge secondary">' + escapeHtml(d.severity || "Info") + '</span></div>' +
-                '<h2>' + escapeHtml(d.name || "Disease Guidance") + '</h2>' + note +
-                '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>Emergency</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
+                '<h2>' + escapeHtml(d.name || "Disease Guidance") + '</h2>' +
+                (ai ? '<p class="subline ai-note"><strong>AI-generated general information.</strong> Written by Gemini AI, not reviewed by a doctor, and may be incomplete or wrong.</p>' : '') +
+                (d.summary ? '<p class="subline">' + escapeHtml(d.summary) + '</p>' : '') +
+                (Array.isArray(d.also_called) && d.also_called.length
+                    ? '<p class="subline also-called">Also called: ' + escapeHtml(d.also_called.join(", ")) + '</p>' : '') +
+                sourceLine(d) +
+                '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>When to get urgent help</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
+                (d.emergency_contacts ? '' : hospitalButton(d.hospital_map, noOtc)) +
                 '</article>' +
-                '<div class="disease-panels">' +
-                panel("Symptoms", "activity", d.symptoms) +
-                panel("Causes", "heart", d.causes) +
-                panel("Lifestyle", "stethoscope", d.lifestyle) +
-                panel("Diet", "plus", d.diet) +
-                '</div>';
+                (sections.length ? topicSections(sections) :
+                    '<div class="disease-panels">' +
+                    panel("Symptoms", "activity", d.symptoms) +
+                    panel("Causes", "heart", d.causes) +
+                    panel("Lifestyle", "stethoscope", d.lifestyle) +
+                    panel("Diet", "plus", d.diet) +
+                    '</div>') +
+                sourcedPanel("When to see a doctor", "shield", d.see_doctor, "see-doctor") +
+                sourcedPanel("Prevention", "heart", d.prevention, "prevention") +
+                otherMatches(matches) +
+                (noOtc && !customNote ? '' :
+                    '<section class="info-panel related-medicines" id="relatedMedicines">' +
+                    relatedHeading() +
+                    (hasRelief ? '<p class="empty-copy">Loading catalog products…</p>' : relatedNote(d.medicine_note)) +
+                    '</section>');
+            if (hasRelief) loadRelated(d);
+        }
+
+        // Red call-now banner with tap-to-call numbers, shown for urgent conditions and searches.
+        const NO_OTC_NOTE = "No over-the-counter medicine is suggested for this condition. Please see a doctor.";
+
+        function noOtcLine(show) {
+            return '<p class="no-otc-note" id="noOtcNote"' + (show ? '' : ' hidden') + '>' + escapeHtml(NO_OTC_NOTE) + '</p>';
+        }
+
+        function hospitalButton(map, noOtc) {
+            if (!map || !/^https:\/\//.test(map.url || "")) return '';
+            return '<div class="hospital-action"><a class="btn btn-outline" href="' + escapeHtml(map.url) +
+                '" target="_blank" rel="noopener noreferrer"><span class="icon icon-map"></span> Find a hospital near me</a>' +
+                '<small>Opens Google Maps. Call ahead to check availability.</small>' + noOtcLine(noOtc) + '</div>';
+        }
+
+        // "When to see a doctor" and "Prevention": only text saved from the source, omitted when there is none.
+        function sourcedPanel(title, icon, sections, cls) {
+            if (!Array.isArray(sections) || !sections.length) return '';
+            const body = sections.map(function (section) {
+                return (section.heading ? '<h4>' + escapeHtml(section.heading) + '</h4>' : '') +
+                    (section.blocks || []).map(function (block) {
+                        if (Array.isArray(block.ul)) {
+                            return '<ul>' + block.ul.map((item) => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul>';
+                        }
+                        return block.p ? '<p>' + escapeHtml(block.p) + '</p>' : '';
+                    }).join("");
+            }).join("");
+            return '<section class="info-panel sourced-panel ' + cls + '"><h3><span class="icon icon-' + icon + '"></span>' +
+                escapeHtml(title) + '</h3>' + body + '</section>';
+        }
+
+        function emergencyBanner(info, map, noOtc) {
+            if (!info || !Array.isArray(info.numbers) || !info.numbers.length) return '';
+            return '<section class="emergency-banner" role="alert" aria-label="Emergency contacts">' +
+                '<div class="emergency-banner-head"><span class="icon icon-shield"></span><div>' +
+                '<strong>' + escapeHtml(info.title || "This may be an emergency") + '</strong>' +
+                '<p>' + escapeHtml(info.call_now || "Call now.") + '</p></div></div>' +
+                '<div class="emergency-numbers">' + info.numbers.map(function (n) {
+                    const digits = String(n.number).replace(/\D/g, "");
+                    return '<a class="emergency-call" href="tel:' + digits + '"><b>Call ' + escapeHtml(digits) + '</b><small>' +
+                        escapeHtml(n.label || "") + '</small></a>';
+                }).join("") + '</div>' +
+                (map && /^https:\/\//.test(map.url || "")
+                    ? '<a class="emergency-hospital" href="' + escapeHtml(map.url) + '" target="_blank" rel="noopener noreferrer">' +
+                      '<span class="icon icon-map"></span> Find a hospital near me</a>' : '') +
+                (noOtc ? '<p class="no-otc-note on-red" id="noOtcNote">' + escapeHtml(NO_OTC_NOTE) + '</p>' : '') +
+                (info.note ? '<p class="emergency-note">' + escapeHtml(info.note) + '</p>' : '') +
+                '</section>';
+        }
+
+        function sourceLine(d) {
+            const src = d.source;
+            if (!src) {
+                return d.ai_generated ? '<p class="source-line">Source: Gemini AI (not reviewed by a doctor)</p>' : '';
+            }
+            const link = (url, label) => /^https:\/\//.test(url || "")
+                ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + '</a>'
+                : escapeHtml(label);
+            return '<p class="source-line">Source: ' + link(src.url, src.name) +
+                (src.edition ? ' (saved copy, ' + escapeHtml(src.edition) + ')' : '') +
+                (src.credit ? '. ' + escapeHtml(src.credit) : '.') +
+                (src.more_url ? ' Read more: ' + link(src.more_url, (src.more_name || "this topic") + " on MedlinePlus") + '.' : '') +
+                '</p>';
+        }
+
+        function topicSections(sections) {
+            return '<div class="topic-sections">' + sections.map(function (section) {
+                return '<article class="info-panel topic-section">' +
+                    (section.heading ? '<h3>' + escapeHtml(section.heading) + '</h3>' : '') +
+                    (section.blocks || []).map(function (block) {
+                        if (Array.isArray(block.ul)) {
+                            return '<ul>' + block.ul.map((item) => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul>';
+                        }
+                        return block.p ? '<p>' + escapeHtml(block.p) + '</p>' : '';
+                    }).join("") +
+                    '</article>';
+            }).join("") + '</div>';
+        }
+
+        function otherMatches(matches) {
+            if (!Array.isArray(matches) || !matches.length) return '';
+            return '<section class="info-panel other-matches"><h3>Related conditions</h3><div class="badge-row disease-chips">' +
+                matches.map((m) => '<button type="button" class="badge secondary" data-show-id="' + escapeHtml(m.id) + '">' +
+                    escapeHtml(m.name) + '</button>').join("") + '</div></section>';
+        }
+
+        function relatedHeading() {
+            return '<h3><span class="icon icon-activity"></span>Related medicines</h3>';
+        }
+
+        function relatedNote(note) {
+            return '<p class="subline">' + escapeHtml(note || "Please ask a doctor or pharmacist.") + '</p>';
+        }
+
+        async function loadRelated(d) {
+            const mine = d.id;
+            const url = d.ai_generated
+                ? "/api/disease/medicines?keys=" + encodeURIComponent(d.relief.join(","))
+                : "/api/disease/medicines?id=" + encodeURIComponent(d.id);
+            const response = await fetchJson(url);
+            const box = document.getElementById("relatedMedicines");
+            if (!box || active !== mine) return;
+            const data = response && response.success ? response.data : null;
+            if (!data || !data.groups || !data.groups.length) {
+                // Nothing in the catalog for this condition: say so next to the hospital button instead.
+                const line = document.getElementById("noOtcNote");
+                if (line) line.hidden = false;
+                box.remove();
+                return;
+            }
+            box.innerHTML = relatedHeading() +
+                '<p class="relief-note">' + escapeHtml(data.relief_note) + '</p>' +
+                (data.note ? relatedNote(data.note) : '') +
+                data.groups.map(function (group) {
+                    return '<div class="relief-group"><h4>' + escapeHtml(group.label) + '</h4>' +
+                        group.products.map(reliefCard).join("") + '</div>';
+                }).join("") +
+                '<p class="subline">' + escapeHtml(data.pharmacist_line) +
+                ' Prices are recorded catalog prices, cheapest per unit first. Products with the same ingredients are not automatically interchangeable.</p>';
+        }
+
+        function reliefCard(item) {
+            const m = normalizeMedicine(item);
+            const rx = !!item.prescription_required;
+            return '<a class="result-row card-hover relief-card" href="/medicine/' + encodeURIComponent(m.id) + '">' +
+                medicineVisual(m, "medicine-visual", rx ? '<span class="rx-badge">Rx</span>' : '') +
+                '<div><h3>' + escapeHtml(m.name) + '</h3><p>' + escapeHtml([m.composition, m.packSize].filter(Boolean).join(" · ")) + '</p>' +
+                (rx ? '<p class="rx-line">Prescription required</p>' : '') + '</div>' +
+                '<div class="price-row"><div><div class="price">' + priceLabel(m) + '</div><div class="mrp">' +
+                (item.price_is_current ? priceProvenance(m) : 'Catalog price (unverified)') + '</div></div></div>' +
+                '</a>';
+        }
+
+        function announce(text) {
+            if (status) status.textContent = text;
         }
     }
 
@@ -1125,7 +1589,7 @@
         });
 
         document.querySelector("[data-new-chat]").addEventListener("click", function () {
-            messages.innerHTML = '<div class="chat-row ai"><span class="avatar-icon icon icon-bot"></span><div class="bubble">Hi. I am your MED FINDER assistant. Ask about medicines, doses, alternatives, or when to see a doctor.</div></div>';
+            messages.innerHTML = '<div class="chat-row ai"><span class="avatar-icon icon icon-bot"></span><div class="bubble">Hi. I am your MED FINDER assistant. Ask what a medicine contains or where to find same-composition options.</div></div>';
             suggestions.hidden = false;
         });
 
@@ -1186,9 +1650,8 @@
             medicineVisual(m, "medicine-art", m.rx ? '<span class="rx-badge">Prescription</span>' : '') +
             '<div class="detail-price-panel"><div class="price' + (m.price ? '' : ' price-missing') + '">' + priceLabel(m) + '</div><div class="mrp">' + priceProvenance(m) + '</div></div>' +
             buyActions(item.buy_links, m) +
-            '<section class="cheaper-panel detail-cheaper" id="cheaperAlternatives" hidden></section>' +
             '</section>' +
-            '<section><article class="panel surface-only detail-copy">' +
+            '<section class="detail-main"><article class="panel surface-only detail-copy">' +
             '<div class="badge-row"><span class="badge">' + escapeHtml(m.category || "Medicine") + '</span><span class="badge secondary">' + escapeHtml(m.form || "Form") + '</span>' +
             (m.apiSource ? '<span class="badge secondary">Live catalog record</span>' : '') + '</div>' +
             '<h1>' + escapeHtml(m.name) + '</h1><p class="subline">' + escapeHtml(m.brand || "Brand") + (m.manufacturer ? ' | by ' + escapeHtml(m.manufacturer) : '') + '</p>' +
@@ -1197,6 +1660,10 @@
             '</article>' +
             '<article class="ai-panel" id="detailSummary" aria-live="polite"><h2><span class="icon icon-shuffle"></span> Price summary</h2>' +
             '<p data-summary-text>Checking same-composition options and prices…</p></article>' +
+            '</section>' +
+            // Full width under the photo and the facts, so the comparison is easy to read.
+            '<section class="cheaper-panel detail-cheaper" id="cheaperAlternatives" hidden></section>' +
+            '<section class="detail-more">' +
             '<div class="detail-info-grid">' +
             usesCard(item.ingredient_uses, item.ingredient_uses_note) +
             infoCard("Side Effects", "shield", ["Check the product label", "Report unusual reactions"]) +
@@ -1522,9 +1989,20 @@
         const icon = role === "user" ? "icon-message" : "icon-bot";
         return '<div class="chat-row ' + role + '">' +
             (role === "ai" ? '<span class="avatar-icon icon ' + icon + '"></span>' : '') +
-            '<div class="bubble">' + escapeHtml(text) + '</div>' +
+            '<div class="bubble">' + (role === "ai" ? formatAssistantText(text) : escapeHtml(text)) + '</div>' +
             (role === "user" ? '<span class="avatar-icon icon ' + icon + '"></span>' : '') +
             '</div>';
+    }
+
+    // Escape first, then add only a fixed set of markup: **bold**, *italic*,
+    // line breaks, and [label](/medicine/<id>) links to this app's detail pages.
+    function formatAssistantText(text) {
+        return escapeHtml(text)
+            .replace(/\[([^\]\n]{1,120})\]\((\/medicine\/\d+)\)/g, '<a href="$2">$1</a>')
+            .replace(/\[([^\]\n]{1,40})\]\(tel:(\d{3,5})\)/g, '<a class="tel-link" href="tel:$2">$1</a>')
+            .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>")
+            .replace(/\n/g, "<br>");
     }
 
     async function fetchJson(url, options) {

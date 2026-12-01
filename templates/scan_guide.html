@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_condition_card.html" import condition_card %}
+
+{% block title %}Check an X-ray or MRI - MED FINDER{% endblock %}
+{% block body_class %}page-hero{% endblock %}
+
+{% block content %}
+<section class="app-shell scans-page">
+    <div class="page-heading">
+        <span class="pill-label"><span class="icon icon-activity"></span> Scans</span>
+        <h1>Check your <span>X-ray</span>, <span>MRI</span> or <span>report</span></h1>
+        <p>Upload a clear photo of your X-ray or MRI in the matching box, or a photo or PDF of the written scan report in the Report box. The AI says what it may see, then we show only what is relevant to that finding: what it is, how doctors treat it, precautions and when to get urgent care.</p>
+    </div>
+
+    <p class="scans-disclaimer" role="note"><span class="icon icon-info" aria-hidden="true"></span>{{ guide.disclaimer }}</p>
+
+    <div class="scan-uploads" id="report-explainer">
+        {% for box in upload_boxes %}
+        <form class="scan-upload" data-scan-type="{{ box.id }}" id="upload-{{ box.id }}" aria-labelledby="upload-{{ box.id }}-title">
+            <header class="scan-upload-head">
+                <span class="cond-icon"><span class="icon {{ box.icon }}" aria-hidden="true"></span></span>
+                <div>
+                    <h2 id="upload-{{ box.id }}-title">{{ box.title }}</h2>
+                    <p>{{ box.looks_for }}</p>
+                </div>
+            </header>
+            <label class="report-drop" data-drop>
+                <input name="file" type="file" accept="image/*,application/pdf" data-file>
+                <img alt="" hidden data-preview>
+                <span class="report-drop-icon" aria-hidden="true"><span class="icon icon-upload"></span></span>
+                <strong data-file-label>{{ box.add_label or ("Add " ~ box.short ~ " photo") }}</strong>
+                <small>JPG, PNG, WEBP or PDF, up to 10 MB. Tap to choose or drop it here.</small>
+            </label>
+            {% if box.paste %}
+            <label class="sr-only" for="reportText">Or paste the report text</label>
+            <textarea id="reportText" name="text" rows="3" maxlength="6000" data-text
+                      placeholder="Or paste the report text, e.g. Impression: L4-L5 disc bulge..."></textarea>
+            {% endif %}
+            <div class="report-controls">
+                <button class="pf-btn" type="submit" data-submit><span class="icon icon-sparkles" aria-hidden="true"></span><span>{{ box.button or ("Check " ~ box.short) }}</span></button>
+                {% if box.paste %}<button class="pf-btn outline small" type="button" id="reportSample">Sample</button>{% endif %}
+                <button class="pf-btn outline small" type="button" data-clear hidden>Remove</button>
+            </div>
+        </form>
+        {% endfor %}
+    </div>
+
+    <p class="report-privacy">
+        {% if ai_reports %}
+        Your photo is sent to Google Gemini (AI) to read it, and is not saved on this server. Crop out your name, phone number and ID numbers first.
+        {% else %}
+        AI is off on this computer, so scan photos cannot be checked. You can still paste a written report in the Report box. Nothing is sent outside this computer.
+        {% endif %}
+    </p>
+
+    <p class="sr-only" id="reportStatus" role="status" aria-live="polite"></p>
+    <div class="report-result" id="reportResult" hidden></div>
+
+    <details class="scan-tips">
+        <summary>Tips for a photo the AI can read</summary>
+        <ul>
+            <li>Hold the film against a bright window or light box, or photograph the screen straight on.</li>
+            <li>Fit the whole film in the picture, without glare or fingers on it.</li>
+            <li>If you have more than one view, check each one; one view can miss things.</li>
+        </ul>
+    </details>
+
+    <p class="scans-urgent" role="note"><span class="icon icon-shield" aria-hidden="true"></span>{{ guide.urgent_note }}</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/scans.js', v='20261201-9') }}"></script>
+{% endblock %}
