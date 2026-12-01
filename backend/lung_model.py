@@ -5,7 +5,7 @@ model for the held-out test numbers); the app only runs the exported ONNX file.
 
 On when models/lung_xray.onnx (+ .json) exists, or MEDFINDER_LUNG_MODEL points at another .onnx
 file, AND onnxruntime is installed. MEDFINDER_LUNG_MODEL=0 turns it off. The model file is not in
-git (16 MB, trained on the owner's laptop in D:\ml_lung); copy it into models/.
+git (16 MB, trained on the owner's laptop in D:/ml_lung); copy it into models/.
 It runs only when the Gemini check says the picture is a chest X-ray, because the model was
 trained on chest X-rays only and gives meaningless answers on anything else.
 
