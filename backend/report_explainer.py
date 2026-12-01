@@ -115,6 +115,16 @@ def _clean(value, limit):
     return " ".join(str(value or "").split())[:limit]
 
 
+def _text_of(value):
+    """Gemini sometimes returns {"question": "..."} instead of a plain string."""
+    if isinstance(value, dict):
+        for key in ("question", "text", "q"):
+            if isinstance(value.get(key), str):
+                return value[key]
+        return next((v for v in value.values() if isinstance(v, str)), "")
+    return value if isinstance(value, str) else ""
+
+
 def parse_ai_answer(text):
     """The checked AI explanation as a dict, or None if it is unusable or breaks a rule."""
     try:
@@ -134,7 +144,7 @@ def parse_ai_answer(text):
         "scan_type": _clean(data.get("scan_type"), 80),
         "summary": _clean(data.get("summary"), 900),
         "terms": terms[:10],
-        "questions": [_clean(q, 200) for q in (data.get("questions") or []) if str(q).strip()][:5],
+        "questions": [q for q in (_clean(_text_of(q), 200) for q in (data.get("questions") or [])) if q][:5],
         "report_text": str(data.get("report_text") or "")[:MAX_REPORT_CHARS],
     }
     checked = " ".join([answer["summary"]] + [t["meaning"] for t in terms] + answer["questions"])
@@ -202,9 +212,18 @@ def read_upload(file_storage):
     return "", [], "Please upload a JPG, PNG or PDF of the report, or paste the text."
 
 
-def _conditions_for(topics, ai=None):
+# Report words that point to one condition card when the report does not say "no ...".
+TERM_TO_KEY = {"fracture": "fracture", "disc herniation": "herniated_disk", "disc bulge": "herniated_disk",
+               "consolidation": "pneumonia", "fibroid": "uterine_fibroids"}
+
+
+def _conditions_for(topics, terms=None):
     """Condition cards for conditions the report names as present (not after "no ...")."""
     keys = []
+    for term in terms or []:
+        key = TERM_TO_KEY.get(term["term"])
+        if key and not term.get("not_seen") and key not in keys:
+            keys.append(key)
     for topic in topics or []:
         key = scan_conditions.TOPIC_TO_KEY.get(topic["name"])
         if key and not topic.get("not_seen") and key not in keys:
@@ -288,7 +307,7 @@ def explain(text="", images=None):
 
     result["report_text"] = text
     result.update(scan_guide.offline_explanation(text))
-    result["conditions"] = _conditions_for(result.get("topics"))
+    result["conditions"] = _conditions_for(result.get("topics"), result.get("terms"))
     if result["ai"] is None:
         result["offline_message"] = (
             "AI explanation is not available right now, so only the built-in word list is shown below."

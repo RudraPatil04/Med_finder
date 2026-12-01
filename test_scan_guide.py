@@ -237,6 +237,24 @@ class ScanImageTests(unittest.TestCase):
                 self.assertTrue(c["treatment"] and c["precautions"] and c["urgent"])
 
 
+class LiveCheckFixTests(unittest.TestCase):
+    def test_fracture_report_gets_fracture_card(self):
+        with mock.patch.dict(os.environ, {n: "" for n in ocr_service.GEMINI_KEY_VARIABLES}):
+            result = report_explainer.explain("X-ray right wrist. Non-displaced hairline fracture of the distal radius. "
+                                              "No dislocation. Impression: hairline fracture.")
+        self.assertEqual([c["key"] for c in result["conditions"]], ["fracture"])
+
+    def test_negated_fracture_gets_no_card(self):
+        with mock.patch.dict(os.environ, {n: "" for n in ocr_service.GEMINI_KEY_VARIABLES}):
+            result = report_explainer.explain("X-ray left ankle. No fracture or dislocation seen. Soft tissue swelling.")
+        self.assertEqual(result["conditions"], [])
+
+    def test_question_objects_become_plain_text(self):
+        answer = dict(GOOD_AI, questions=[{"question": "How long will it take to heal?"}, "Do I need a cast?"])
+        parsed = report_explainer.parse_ai_answer(json.dumps(answer))
+        self.assertEqual(parsed["questions"], ["How long will it take to heal?", "Do I need a cast?"])
+
+
 class RouteTests(unittest.TestCase):
     def setUp(self):
         from backend.app import app
