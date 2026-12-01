@@ -136,8 +136,12 @@
             var pct = Math.max(0, Math.min(100, Number(c.percent) || 0));
             return '<li' + (c.flagged ? ' class="lm-flagged"' : "") + '><span class="lm-name">' + esc(c.name) +
                 (c.flagged ? ' <span class="term-flag warn">Flagged</span>' : "") + "</span>" +
-                '<span class="lm-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span>' +
+                '<span class="lm-bar" aria-hidden="true"><span style="width:' + pct + '%"></span>' +
+                (c.alert_percent != null ? '<i class="lm-alert" style="left:' + Math.max(0, Math.min(100, Number(c.alert_percent) || 0)) + '%"></i>' : "") +
+                "</span>" +
                 '<span class="lm-pct">' + pct + "%</span>" +
+                (c.alert_percent != null ? '<small class="lm-level">' + (c.flagged ? "Above" : "Below") +
+                    " its alert level of " + esc(c.alert_percent) + "%" + (c.flagged ? "" : ", so not flagged") + "</small>" : "") +
                 (c.note ? '<small class="lm-recall">' + esc(c.note) + "</small>" :
                     c.test_recall != null ? '<small class="lm-recall">finds ' + esc(Math.round(c.test_recall * 100)) + "% of these in testing</small>" : "") +
                 "</li>";

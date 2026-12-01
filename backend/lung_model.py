@@ -135,10 +135,12 @@ def _check_v3(probs, meta):
         name, card_key, _, weak = V3_INFO[key]
         hit = p >= float(thresholds[key])
         rows.append({"class": key, "name": name, "percent": round(p * 100), "flagged": hit, "weak": weak,
+                     "alert_percent": round(float(thresholds[key]) * 100),
                      "note": _v3_note(key, headline_metrics.get(key))})
         if hit:
             flagged.append((RELIABILITY.index(key), key))
-    rows.sort(key=lambda r: -r["percent"])
+    # flagged first (most reliable head first), then the rest; each bar is read against its own alert level
+    rows.sort(key=lambda r: (not r["flagged"], RELIABILITY.index(r["class"])))
     flagged.sort()  # most reliable head first: pneumonia, then TB, then emphysema
     if flagged:
         names = [V3_INFO[k][0] for _, k in flagged]
