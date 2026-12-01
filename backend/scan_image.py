@@ -26,12 +26,14 @@ FRACTURE_TYPES = ("complete_or_displaced", "hairline_or_crack", "unclear")
 
 PROMPT = """You look at ONE uploaded picture for a medicine information website in India. You are an assistant, not a doctor, and your answer is shown with a clear "not a diagnosis" warning.
 First decide what the picture is:
-- "report": a photo or scan of a WRITTEN radiology report (mostly text).
+- "report": a photo or scan of a WRITTEN radiology or test report (mostly text describing findings).
+- "prescription": a doctor's prescription: a list of medicines with doses, timing and duration (often with "Rx").
 - "scan_image": a medical image itself (X-ray film or screen, CT, MRI or ultrasound picture).
 - "other": anything else.
 Return ONLY a JSON object with these keys:
-"kind": "report", "scan_image" or "other".
-"report_text": for "report" only, a faithful transcription of the report text, leaving out names, phone numbers, ID numbers and addresses. Else "".
+"kind": "report", "prescription", "scan_image" or "other".
+"report_text": for "report" only, a faithful transcription of the report BODY. Leave out the letterhead, clinic or hospital name, doctor names and qualifications, lists of specialities or services, patient names, phone numbers, ID numbers, addresses and timings. Else "".
+For "prescription" also fill "medicines": a list, one object per medicine, in the order written, with keys "name" (brand and strength as printed), "composition" (ingredients as printed, or ""), "dose" (as printed, for example "1-0-1"), "timing" (for example "After food", "Before breakfast"), "how_often" (for example "Daily", "Alternate day", "SOS"), "duration" (for example "10 days", "4 months"), "written_reason" (any handwritten or printed reason next to that medicine, spelled out in plain words, for example "urine infection"; else ""), "general_use" (one short plain sentence on what this medicine is commonly used for in general, not about this person; else ""). "vitals": a list of the measurements written on the page, each {"name": "Blood pressure", "value": "130/84 mmHg"} copied as written (blood pressure, pulse, SpO2, temperature, weight, height, BMI); else []. "advice": a list of the doctor's advice and tests advised, each {"item": as written with abbreviations spelled out, for example "Ultrasound (USG) of the abdomen and pelvis", "meaning": one plain sentence on what this test or advice is and why such a test is generally done}; else []. "notes": a list of other handwritten notes in plain words (for example "Review after 10 days"), never patient details; else []. Copy only what is written; do not add medicines, doses, reasons or vitals. The rule below about not naming medicines does not apply to copying a prescription.
 For "scan_image" also fill:
 "modality": one of "xray", "ct", "mri", "ultrasound", or "unknown".
 "body_part": short plain name, for example "left wrist", "chest", "knee", "brain".
@@ -80,6 +82,8 @@ def parse(text, expected=None):
     kind = data.get("kind")
     if kind == "report":
         return {"kind": "report", "report_text": str(data.get("report_text") or "")[:6000]}
+    if kind == "prescription":
+        return _prescription(data)
     if kind != "scan_image":
         return {"kind": "other"}
 
@@ -116,6 +120,53 @@ def parse(text, expected=None):
     if finding in scan_conditions.CONDITIONS:
         result["condition"] = scan_conditions.card(finding)
     return result
+
+
+PRESCRIPTION_FIELDS = (("name", 80), ("composition", 160), ("dose", 30), ("timing", 60),
+                       ("how_often", 40), ("duration", 40), ("written_reason", 80), ("general_use", 200))
+# AI-written explanations must not diagnose or reassure; such lines are dropped, not shown.
+UNSAFE_TEXT = re.compile(
+    r"\b(you have|you are suffering|you suffer|diagnos(?:is|ed) (?:is|with)|prognosis|is normal|"
+    r"nothing (?:is )?wrong|nothing to worry|not serious|no need to see|definitely|certainly|rules? out)", re.I)
+
+
+def _safe(text):
+    return "" if UNSAFE_TEXT.search(text) else text
+
+
+def _pairs(items, first, second, limit=8):
+    rows = []
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict):
+            row = {first: _clean(item.get(first), 100), second: _clean(item.get(second), 240)}
+        else:
+            row = {first: _clean(item, 100), second: ""}
+        if row[first]:
+            rows.append(row)
+    return rows[:limit]
+
+
+def _prescription(data):
+    """Medicines, vitals, advice and notes copied from a prescription photo; cleaned and capped."""
+    medicines = []
+    for item in data.get("medicines") or []:
+        if not isinstance(item, dict):
+            continue
+        row = {key: _clean(item.get(key), limit) for key, limit in PRESCRIPTION_FIELDS}
+        row["general_use"] = _safe(row["general_use"])
+        if row["name"]:
+            medicines.append(row)
+    if not medicines:
+        return {"kind": "other"}
+    advice = _pairs(data.get("advice"), "item", "meaning")
+    for row in advice:
+        row["meaning"] = _safe(row["meaning"])
+    for test in data.get("tests_advised") or []:  # older answer shape
+        if str(test).strip() and len(advice) < 8:
+            advice.append({"item": _clean(test, 100), "meaning": ""})
+    notes = [_clean(n, 160) for n in (data.get("notes") or []) if isinstance(n, str) and n.strip()][:6]
+    return {"kind": "prescription", "medicines": medicines[:20],
+            "vitals": _pairs(data.get("vitals"), "name", "value"), "advice": advice, "notes": notes}
 
 
 def _headline(r):

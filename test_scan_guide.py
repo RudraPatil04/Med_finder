@@ -498,5 +498,88 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(len(data["data"]["scans"]), 4)
 
 
+PRESCRIPTION = {
+    "kind": "prescription",
+    "medicines": [
+        {"name": "Levocet 5 Tablet", "composition": "Levocetirizine 5mg", "dose": "0-0-1", "timing": "After food",
+         "how_often": "Daily", "duration": "10 days", "written_reason": "itching", "general_use": ""},
+        {"name": "Nitrofur SR 100", "composition": "", "dose": "1-0-1", "timing": "After food", "how_often": "Daily",
+         "duration": "5 days", "written_reason": "urine infection", "general_use": "Used for urinary tract infections."},
+        {"name": "Pan 40", "composition": "Pantoprazole 40mg", "dose": "1-0-0", "timing": "Before breakfast",
+         "how_often": "Daily", "duration": "10 days", "written_reason": "acidity", "general_use": "You have acidity."},
+    ],
+    "vitals": [{"name": "BP", "value": "150/94 mmHg"}, {"name": "Pulse", "value": "78 /min"},
+               {"name": "SpO2", "value": "89%"}, {"name": "BMI", "value": "24.1"}],
+    "advice": [{"item": "Ultrasound (USG) of the abdomen and pelvis", "meaning": "A painless scan of the belly organs."},
+               {"item": "Urine culture", "meaning": "This rules out infection."}],
+    "notes": ["Review after 10 days"],
+}
+
+
+class PrescriptionTests(ScanImageTests.__bases__[0]):
+    setUp = ScanImageTests.setUp
+
+    def explain(self, answer=PRESCRIPTION):
+        with mock.patch("requests.post", return_value=gemini_response(answer)) as post:
+            result = report_explainer.explain("", [self.image])
+        self.assertEqual(post.call_count, 1)
+        return result
+
+    def test_prescription_shows_medicines_not_conditions(self):
+        result = self.explain()
+        self.assertEqual(result["kind"], "prescription")
+        self.assertNotIn("conditions", result)
+        self.assertNotIn("topics", result)
+        p = result["prescription"]
+        self.assertEqual([m["name"] for m in p["medicines"]], ["Levocet 5 Tablet", "Nitrofur SR 100", "Pan 40"])
+        self.assertEqual(p["reasons"], ["itching", "urine infection", "acidity"])
+        self.assertEqual(p["medicines"][0]["search_url"], "/search?q=Levocet+5")
+        self.assertIn("misread handwriting", result["image_label"])
+
+    def test_dose_and_uses(self):
+        meds = self.explain()["prescription"]["medicines"]
+        self.assertEqual(meds[0]["dose_plain"], "1 at night")
+        self.assertEqual(meds[1]["dose_plain"], "1 in the morning and 1 at night")
+        self.assertEqual(meds[0]["use_source"], "checked")  # from our ingredient table
+        self.assertEqual(meds[1]["use_source"], "ai")
+        self.assertIsNone(meds[2]["use_source"] if not meds[2]["use"] else None)
+
+    def test_unsafe_ai_explanations_are_dropped(self):
+        p = self.explain()["prescription"]
+        self.assertNotIn("You have", " ".join(m["use"] for m in p["medicines"]))
+        self.assertEqual(p["advice"][1]["meaning"], "")
+
+    def test_vitals_read_against_fixed_ranges(self):
+        vitals = {v["name"]: v for v in self.explain()["prescription"]["vitals"]}
+        self.assertEqual(vitals["BP"]["tone"], "watch")
+        self.assertIn("High", vitals["BP"]["status"])
+        self.assertEqual(vitals["Pulse"]["tone"], "ok")
+        self.assertEqual(vitals["SpO2"]["tone"], "urgent")
+        self.assertIn("Overweight", vitals["BMI"]["status"])
+
+    def test_prescription_with_no_medicines_is_other(self):
+        result = self.explain(dict(PRESCRIPTION, medicines=[]))
+        self.assertFalse(result["success"])
+
+    def test_prompt_excludes_letterhead(self):
+        text = scan_image.prompt("report" if False else None)
+        self.assertIn("Leave out the letterhead", text)
+        self.assertIn('"prescription"', text)
+
+    def test_pasted_prescription_text_is_not_explained_as_a_report(self):
+        text = ("Rx\nTAB LEVOCET 5MG 0-0-1 x 10 days\nTAB PAN 40 1-0-0 before food\n"
+                "CAP NITROFUR 100 1-0-1 x 5 days\nAdv: USG abdomen, urine culture")
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
+            result = report_explainer.explain(text)
+        self.assertFalse(result["success"])
+        self.assertEqual(result["kind"], "prescription_text")
+        self.assertEqual(result["scanner_url"], "/scanner")
+
+    def test_scan_report_text_is_still_explained(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
+            result = report_explainer.explain(REPORT)
+        self.assertTrue(result["success"])
+
+
 if __name__ == "__main__":
     unittest.main()

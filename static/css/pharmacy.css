@@ -1372,3 +1372,23 @@ h1, h2, h3, h4 {
 .scan-upload textarea { width: 100%; margin-top: 10px; padding: 10px 12px; border: 1px solid #C9D9DD; border-radius: 12px; font: inherit; font-size: 14px; resize: vertical; background: #fff; }
 .scan-upload textarea:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.15); }
 @media (max-width: 1080px) { .scan-uploads { grid-template-columns: 1fr; } }
+
+/* Prescription read on the scans page */
+.rx-result h4 { margin: 18px 0 8px; font-size: 16px; }
+.rx-label, .rx-small { color: var(--muted); font-size: 13px; }
+.rx-label { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 6px; }
+.rx-vitals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.rx-vital { border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+.rx-vital span { color: var(--muted); font-size: 13px; }
+.rx-vital strong { font-size: 18px; }
+.rx-vital small { font-size: 13px; }
+.rx-vital.ok { border-left-color: var(--green); }
+.rx-vital.watch { border-left-color: var(--amber-2); }
+.rx-vital.urgent { border-left-color: var(--rx-red); background: #FDECEE; }
+.rx-meds { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 12px; }
+.rx-med p { margin: 3px 0; line-height: 1.45; }
+.rx-name { font-weight: 700; font-size: 16px; color: var(--teal); text-decoration: none; }
+.rx-name:hover, .rx-name:focus-visible { text-decoration: underline; }
+.rx-comp { color: var(--muted); font-size: 13.5px; }
+.rx-reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rx-reasons li { background: var(--sage); border: 1px solid var(--border); border-radius: 99px; padding: 5px 12px; font-size: 14px; }

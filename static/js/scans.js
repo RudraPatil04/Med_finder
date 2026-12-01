@@ -16,7 +16,7 @@
     }
 
     function safeUrl(url) {
-        return /^(https:\/\/medlineplus\.gov\/|\/disease\?q=)/.test(url || "") ? url : "#";
+        return /^(https:\/\/medlineplus\.gov\/|\/disease\?q=|\/search\?q=|\/scanner$)/.test(url || "") ? url : "#";
     }
 
     var result = document.getElementById("reportResult");
@@ -156,7 +156,48 @@
             (m.condition ? '<h3 class="report-sub">About this match: what to do next</h3>' + conditionCard(m.condition, true) : "");
     }
 
+    function prescriptionBlock(data) {
+        var p = data.prescription || {};
+        var html = '<div class="rx-result"><h3 class="report-sub">Your prescription in plain words</h3>' +
+            '<p class="rx-label"><span class="icon icon-info" aria-hidden="true"></span>' + esc(data.image_label) + "</p>";
+        if (p.vitals && p.vitals.length) {
+            html += '<h4>Measurements on the page</h4><ul class="rx-vitals">' + p.vitals.map(function (v) {
+                return '<li class="rx-vital' + (v.tone ? " " + esc(v.tone) : "") + '"><span>' + esc(v.name) + "</span><strong>" +
+                    esc(v.value) + "</strong>" + (v.status ? "<small>" + esc(v.status) + "</small>" : "") + "</li>";
+            }).join("") + '</ul><p class="rx-small">' + esc(p.vitals_note) + "</p>";
+        }
+        if (p.reasons && p.reasons.length) {
+            html += '<h4>Reasons written next to the medicines</h4><ul class="rx-reasons">' +
+                p.reasons.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>";
+        }
+        html += '<h4>Medicines</h4><p class="rx-small">Tap a medicine to see products with the same ingredients and their prices. ' +
+            "Ask your doctor or pharmacist before switching brands.</p><ol class=\"rx-meds\">" + (p.medicines || []).map(function (m) {
+            var when = [m.dose_plain || m.dose, m.timing, m.how_often, m.duration ? "for " + m.duration : ""].filter(Boolean);
+            return '<li class="rx-med"><a class="rx-name" href="' + safeUrl(m.search_url) + '">' + esc(m.name) +
+                ' <span class="icon icon-search" aria-hidden="true"></span></a>' +
+                (m.composition ? '<p class="rx-comp">' + esc(m.composition) + "</p>" : "") +
+                (when.length ? '<p class="rx-when"><strong>How to take:</strong> ' + esc(when.join(", ")) +
+                    (m.dose_plain && m.dose ? ' <span class="rx-small">(written “' + esc(m.dose) + "”)</span>" : "") + "</p>" : "") +
+                (m.written_reason ? '<p class="rx-why"><strong>Written reason:</strong> ' + esc(m.written_reason) + "</p>" : "") +
+                (m.use ? '<p class="rx-use"><strong>Generally used for:</strong> ' + esc(m.use) +
+                    (m.use_source === "ai" ? ' <span class="rx-small">(AI summary)</span>' : "") + "</p>" : "") + "</li>";
+        }).join("") + "</ol>";
+        if (p.advice && p.advice.length) {
+            html += '<h4>Doctor’s advice and tests</h4><dl class="term-list">' + p.advice.map(function (a) {
+                return "<dt>" + esc(a.item) + "</dt><dd>" + esc(a.meaning || "Ask your doctor what this is for.") + "</dd>";
+            }).join("") + "</dl>";
+        }
+        if (p.notes && p.notes.length) { html += "<h4>Other notes on the page</h4>" + list(p.notes); }
+        return html + '<p class="report-disclaimer" role="note"><span class="icon icon-shield" aria-hidden="true"></span>' +
+            "<span><strong>Not medical advice.</strong> " + esc(p.note) + "</span></p></div>";
+    }
+
     function render(data) {
+        if (data.kind === "prescription" && data.prescription) {
+            result.innerHTML = prescriptionBlock(data);
+            result.hidden = false;
+            return;
+        }
         if (data.kind === "scan_image" && data.image_check) {
             result.innerHTML = imageBlock(data) + lungBlock(data.lung_model) +
                 '<p class="report-disclaimer" role="note"><span class="icon icon-shield" aria-hidden="true"></span>' +
@@ -198,9 +239,15 @@
         return fetch("/api/scan-report", { method: "POST", body: body })
             .then(function (response) { return response.json(); })
             .then(function (data) {
-                if (!data.success) { showMessage(data.message || "The file could not be read."); return; }
+                if (!data.success) {
+                    showMessage(data.message || "The file could not be read.");
+                    if (data.scanner_url) {
+                        result.innerHTML += '<p><a class="pf-btn outline small" href="' + safeUrl(data.scanner_url) + '">Open the prescription scanner</a></p>';
+                    }
+                    return;
+                }
                 render(data);
-                announce(data.kind === "scan_image" ? "Scan check ready." : "Explanation ready.");
+                announce(data.kind === "scan_image" ? "Scan check ready." : data.kind === "prescription" ? "Prescription explained." : "Explanation ready.");
                 result.scrollIntoView({ behavior: "smooth", block: "start" });
             })
             .catch(function () { showMessage("The checker could not be reached. Check that Med Finder is running and try again."); })

@@ -22,7 +22,7 @@ import os
 import re
 import time
 
-from backend import lung_model, ocr_service, scan_conditions, scan_guide, scan_image
+from backend import lung_model, ocr_service, prescription_reader, scan_conditions, scan_guide, scan_image
 
 AI_FLAG = "MEDFINDER_AI_REPORTS"
 AI_TIMEOUT_SECONDS = 35.0
@@ -265,6 +265,12 @@ def explain(text="", images=None, expected=None):
                         second["condition"] = scan_conditions.card(second["card_key"])
                     result["lung_model"] = second
             return result
+        elif checked["kind"] == "prescription":
+            result.update(kind="prescription", ai_status="ok", read_by="Gemini AI",
+                          prescription=prescription_reader.build(checked),
+                          image_label=("Read by Gemini AI from your photo. AI can misread handwriting: check every "
+                                       "medicine name and dose against the paper prescription."))
+            return result
         elif checked["kind"] == "report" and len(checked["report_text"].strip()) >= MIN_REPORT_CHARS:
             text = checked["report_text"].strip()[:MAX_REPORT_CHARS]
             result["read_by"] = "Gemini AI"
@@ -293,6 +299,13 @@ def explain(text="", images=None, expected=None):
             message = ("The report text could not be read. Please paste the text of the report, "
                        "or upload a clearer, straight photo of the printed page.")
         result.update(success=False, message=message)
+        return result
+
+    if prescription_reader.looks_like_prescription(text):
+        result.update(success=False, kind="prescription_text", message=(
+            "This looks like a prescription (a list of medicines), not a scan report. Upload a clear photo of it "
+            "here with the AI on to see each medicine explained, or use the prescription scanner to find cheaper "
+            "options with the same ingredients."), scanner_url="/scanner")
         return result
 
     result["kind"] = "report"
