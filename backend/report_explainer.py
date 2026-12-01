@@ -136,7 +136,7 @@ def parse_ai_answer(text):
     if not data.get("is_scan_report"):
         return {"is_scan_report": False}
     terms = []
-    for item in data.get("terms") or []:
+    for item in scan_image._as_list(data.get("terms")):
         if isinstance(item, dict) and item.get("term") and item.get("meaning"):
             terms.append({"term": _clean(item["term"], 80), "meaning": _clean(item["meaning"], 300)})
     answer = {
@@ -144,7 +144,7 @@ def parse_ai_answer(text):
         "scan_type": _clean(data.get("scan_type"), 80),
         "summary": _clean(data.get("summary"), 900),
         "terms": terms[:10],
-        "questions": [q for q in (_clean(_text_of(q), 200) for q in (data.get("questions") or [])) if q][:5],
+        "questions": [q for q in (_clean(_text_of(q), 200) for q in scan_image._as_list(data.get("questions"))) if q][:5],
         "report_text": str(data.get("report_text") or "")[:MAX_REPORT_CHARS],
     }
     checked = " ".join([answer["summary"]] + [t["meaning"] for t in terms] + answer["questions"])

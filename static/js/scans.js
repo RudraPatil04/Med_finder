@@ -19,6 +19,9 @@
         return /^(https:\/\/medlineplus\.gov\/|\/disease\?q=|\/search\?q=|\/scanner$)/.test(url || "") ? url : "#";
     }
 
+    // Same limit as report_explainer.MAX_UPLOAD_BYTES on the server.
+    var MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
     var result = document.getElementById("reportResult");
     var status = document.getElementById("reportStatus");
     if (!result) return;
@@ -238,7 +241,12 @@
         button.lastChild.textContent = busyText;
         announce(busyText);
         return fetch("/api/scan-report", { method: "POST", body: body })
-            .then(function (response) { return response.json(); })
+            .then(function (response) {
+                if (response.status === 413) {
+                    return { success: false, message: "This file is larger than 10 MB. Please upload a smaller photo or PDF, or paste the report text." };
+                }
+                return response.json();
+            })
             .then(function (data) {
                 if (!data.success) {
                     showMessage(data.message || "The file could not be read.");
@@ -305,6 +313,11 @@
                 showMessage(type === "report" ? "Add a photo or PDF of the report, or paste its text." :
                     "Add a photo of your " + (type === "mri" ? "MRI" : "X-ray") + " first.");
                 input.focus();
+                return;
+            }
+            if (file && file.size > MAX_UPLOAD_BYTES) {
+                showMessage("This file is larger than 10 MB. Please upload a smaller photo or PDF " +
+                    "(a phone photo is usually 2 to 5 MB), or paste the report text.");
                 return;
             }
             currentPreview = file ? (url || "") : "";

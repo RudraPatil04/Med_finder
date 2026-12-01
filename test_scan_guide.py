@@ -588,5 +588,68 @@ class PrescriptionTests(ScanImageTests.__bases__[0]):
         self.assertTrue(result["success"])
 
 
+class AuditFixTests(unittest.TestCase):
+    """Fixes from the 2026-12-01 audit."""
+
+    def scan_answer(self, **extra):
+        answer = {"kind": "scan_image", "modality": "xray", "body_part": "chest", "finding": "pneumonia",
+                  "confidence": "low", "observations": ["There appears to be a hazy area."], "why_unsure": "photo"}
+        answer.update(extra)
+        return json.dumps(answer)
+
+    def test_observations_sent_as_one_string_stay_one_sentence(self):
+        result = scan_image.parse(self.scan_answer(observations="There appears to be a hazy area."), "xray")
+        self.assertEqual(result["observations"], ["There appears to be a hazy area."])
+
+    def test_single_medicine_object_is_read(self):
+        answer = json.dumps({"kind": "prescription", "medicines": {"name": "Dolo 650", "dose": "1-0-1"}})
+        result = scan_image.parse(answer)
+        self.assertEqual([m["name"] for m in result["medicines"]], ["Dolo 650"])
+
+    def test_report_terms_and_questions_not_split_into_letters(self):
+        answer = dict(GOOD_AI, terms={"term": "disc bulge", "meaning": "This word means the disc extends."},
+                      questions="Does this explain my pain?")
+        parsed = report_explainer.parse_ai_answer(json.dumps(answer))
+        self.assertEqual([t["term"] for t in parsed["terms"]], ["disc bulge"])
+        self.assertEqual(parsed["questions"], ["Does this explain my pain?"])
+
+    def test_high_blood_pressure_with_low_bottom_number_reads_high(self):
+        from backend import prescription_reader
+
+        status, tone = prescription_reader._vital("BP", "150/55 mmHg")
+        self.assertTrue(status.startswith("High"), status)
+        self.assertEqual(tone, "watch")
+        self.assertTrue(prescription_reader._vital("BP", "85/55")[0].startswith("Lower"))
+        self.assertEqual(prescription_reader._vital("BP", "118/76")[1], "ok")
+        self.assertEqual(prescription_reader._vital("BP", "185/100")[1], "urgent")
+
+    def test_mismatch_and_fracture_wording(self):
+        result = scan_image.parse(self.scan_answer(modality="mri", body_part="knee", finding="fracture"), "xray")
+        self.assertIn("This looks like an MRI scan, not an X-ray.", result["mismatch"])
+        self.assertIn("upload it in the MRI scan box", result["mismatch"])
+        self.assertNotIn("X-ray", result["advice"])
+        self.assertIn("original images", result["advice"])
+        ct = scan_image.parse(self.scan_answer(modality="ct", finding="unclear"), "mri")
+        self.assertIn("This looks like a CT scan, not an MRI scan.", ct["mismatch"])
+
+    def test_upload_limit_is_the_same_in_page_and_server(self):
+        root = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(root, "static", "js", "scans.js"), encoding="utf-8") as handle:
+            script = handle.read()
+        self.assertEqual(report_explainer.MAX_UPLOAD_BYTES, 10 * 1024 * 1024)
+        self.assertIn("var MAX_UPLOAD_BYTES = 10 * 1024 * 1024;", script)
+        self.assertIn("file.size > MAX_UPLOAD_BYTES", script)
+        self.assertIn("response.status === 413", script)
+
+    def test_start_scripts_run_the_current_app(self):
+        root = os.path.dirname(os.path.abspath(__file__))
+        for name in ("start.bat", "start.sh"):
+            with open(os.path.join(root, name), encoding="utf-8") as handle:
+                script = handle.read()
+            self.assertIn("-m backend.app", script, name)
+            self.assertNotIn("python app.py", script, name)
+            self.assertNotIn("pip install -q", script, name)
+
+
 if __name__ == "__main__":
     unittest.main()

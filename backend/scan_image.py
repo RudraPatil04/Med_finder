@@ -71,6 +71,20 @@ def _clean(value, limit):
     return " ".join(str(value or "").split())[:limit]
 
 
+def _as_list(value):
+    """Gemini sometimes sends one string or one object where a list was asked for."""
+    if isinstance(value, list):
+        return value
+    if isinstance(value, (str, dict)) and value:
+        return [value]
+    return []
+
+
+def _with_article(name):
+    """'an X-ray', 'an MRI scan', 'an Ultrasound', 'a CT scan'."""
+    return ("an " if name[:1] in "AEIOUXM" else "a ") + name
+
+
 def parse(text, expected=None):
     """{"kind": ...} plus checked fields, or None when the answer is unusable or breaks a rule."""
     try:
@@ -96,7 +110,7 @@ def parse(text, expected=None):
     if quality == "poor" and confidence == "high":
         confidence = "medium"
     modality = data.get("modality") if data.get("modality") in MODALITIES else "unknown"
-    observations = [_clean(o, 240) for o in (data.get("observations") or []) if str(o).strip()][:4]
+    observations = [_clean(o, 240) for o in _as_list(data.get("observations")) if str(o).strip()][:4]
     result = {
         "kind": "scan_image",
         "modality": modality,
@@ -114,7 +128,8 @@ def parse(text, expected=None):
         print("Scan image check: AI answer broke a safety rule; not shown.")
         return None
     if expected in MODALITIES and modality in MODALITIES and modality != expected:
-        result["mismatch"] = (f"This looks like a {MODALITIES[modality]}, not a {MODALITIES[expected]}. "
+        result["mismatch"] = (f"This looks like {_with_article(MODALITIES[modality])}, "
+                              f"not {_with_article(MODALITIES[expected])}. "
                               f"For the best reading, upload it in the {MODALITIES[modality]} box.")
     result.update(_headline(result))
     if finding in scan_conditions.CONDITIONS:
@@ -154,7 +169,7 @@ def _medicine_name(name):
 def _prescription(data):
     """Medicines, vitals, advice and notes copied from a prescription photo; cleaned and capped."""
     medicines = []
-    for item in data.get("medicines") or []:
+    for item in _as_list(data.get("medicines")):
         if not isinstance(item, dict):
             continue
         row = {key: _clean(item.get(key), limit) for key, limit in PRESCRIPTION_FIELDS}
@@ -185,7 +200,7 @@ def _headline(r):
         kind = {"complete_or_displaced": "a possible break",
                 "hairline_or_crack": "a possible hairline crack"}.get(r["fracture_type"], "a possible fracture")
         return {"headline": f"The AI may see {kind}{where}", "tone": "alert",
-                "advice": "Keep the part still and see a doctor today. Only a doctor reading the original X-ray can confirm it."}
+                "advice": "Keep the part still and see a doctor today. Only a doctor reading the original images can confirm it."}
     if r["finding"] in scan_conditions.CONDITIONS:
         name = scan_conditions.CONDITIONS[r["finding"]]["name"]
         return {"headline": f"The AI may see signs that can go with: {name}", "tone": "alert",

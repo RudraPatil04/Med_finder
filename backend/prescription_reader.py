@@ -40,12 +40,13 @@ def _vital(name, value):
         sys, dia = int(match.group(1)), int(match.group(2))
         if sys >= 180 or dia >= 120:
             return "Very high. Get medical care today", "urgent"
-        if sys < 90 or dia < 60:
-            return "Lower than usual (usual is about 90/60 to 120/80)", "watch"
+        # High is checked before low: 150/55 is high blood pressure, not low.
         if sys >= 140 or dia >= 90:
             return "High (usual is below 120/80)", "watch"
         if sys >= 130 or dia >= 80:
             return "A little high (usual is below 120/80)", "watch"
+        if sys < 90 or dia < 60:
+            return "Lower than usual (usual is about 90/60 to 120/80)", "watch"
         if sys >= 120:
             return "Slightly raised top number (usual is below 120/80)", "watch"
         return USUAL + " (below 120/80)", "ok"
