@@ -38,8 +38,7 @@ and later ones 2 to 4 s.
 - URL: https://medfinder-6yjv.onrender.com (Render Free, Singapore, branch
   `claude/project-thread-wk24ga`). Database from private dataset `RudraPatil/medfinder-db`.
 - Keep-awake: `.github/workflows/keep-awake.yml` pings `/health` and one search every
-  10 minutes once it is on the default branch and the repository variable
-  `MEDFINDER_PUBLIC_URL` is set. One always-on free service uses about 744 of Render's
+  10 minutes once it is on the default branch (main). One always-on free service uses about 744 of Render's
   750 free hours a month. GitHub can delay scheduled runs, so still open the site
   10 minutes before a demo.
 
