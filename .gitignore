@@ -51,3 +51,7 @@ models/*
 .claude/sessions/
 .claude/worktrees/
 .claude/.headroom_wrap_settings.lock
+
+# Trained models (copied from the training folder, not committed)
+models/*.onnx
+models/*.json

@@ -5,7 +5,13 @@
 
 {% block content %}
 <section class="app-shell search-page">
-    <h1 class="sr-only">Search medicines</h1>
+    <div class="search-head">
+        <div>
+            <nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span class="icon icon-chevron-right" aria-hidden="true"></span><span>Medicines</span></nav>
+            <h1>Search medicines</h1>
+            <p>Brands with the same recorded composition are compared per tablet, with the date each price was checked.</p>
+        </div>
+    </div>
     <form class="search-toolbar glass" id="medicineSearchForm" data-global-search data-suggest-inline>
         <span class="search-icon icon icon-search"></span>
         <input id="medicineSearchInput" name="q" type="search" placeholder="Search by brand, composition, or use…" aria-label="Search medicines" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="resultsSuggestions">
@@ -56,13 +62,8 @@
                     <p>Results show the price, pack size and form of each product.</p>
                 </div>
             </div>
-            <nav class="pagination" id="pagination" aria-label="Search result pages" hidden>
-                <button type="button" data-page="1" class="active" aria-label="Page 1">1</button>
-                <button type="button" data-page="2" aria-label="Page 2">2</button>
-                <button type="button" data-page="3" aria-label="Page 3">3</button>
-                <button type="button" data-page="4" aria-label="Page 4">4</button>
-                <button type="button" data-page-next>Next</button>
-            </nav>
+            {# Page buttons are built by app.js from the real result count. #}
+            <nav class="pagination" id="pagination" aria-label="Search result pages" hidden></nav>
         </section>
     </div>
 </section>
