@@ -303,12 +303,14 @@ class LungModelTests(unittest.TestCase):
                 mock.patch("requests.post", return_value=gemini_response(answer)):
             return report_explainer.explain("", [self.image], expected="xray")
 
-    def test_off_by_default(self):
+    def test_off_when_switched_off_or_file_missing(self):
         from backend import lung_model
 
-        with mock.patch.dict(os.environ, {lung_model.MODEL_ENV: ""}):
+        with mock.patch.dict(os.environ, {lung_model.MODEL_ENV: "0"}):
             self.assertFalse(lung_model.enabled())
             self.assertIsNone(lung_model.check(self.image))
+        with mock.patch.dict(os.environ, {lung_model.MODEL_ENV: "/nowhere/lung_xray.onnx"}):
+            self.assertFalse(lung_model.enabled())
 
     def test_chest_xray_gets_model_match_and_card(self):
         chest = dict(FRACTURE_IMAGE, finding="none_obvious", fracture_type="", body_part="chest")

@@ -3,7 +3,9 @@ Optional second opinion on a CHEST X-ray from a small classifier trained on two 
 chest X-ray datasets (classes: no disease, pneumonia, COVID-19, tuberculosis). Trained and measured outside this repo (see the .json next to the
 model for the held-out test numbers); the app only runs the exported ONNX file.
 
-Off unless MEDFINDER_LUNG_MODEL points at the .onnx file AND onnxruntime is installed.
+On when models/lung_xray.onnx (+ .json) exists, or MEDFINDER_LUNG_MODEL points at another .onnx
+file, AND onnxruntime is installed. MEDFINDER_LUNG_MODEL=0 turns it off. The model file is not in
+git (16 MB, trained on the owner's laptop in D:\ml_lung); copy it into models/.
 It runs only when the Gemini check says the picture is a chest X-ray, because the model was
 trained on chest X-rays only and gives meaningless answers on anything else.
 
@@ -37,11 +39,14 @@ LUNG_FINDINGS = ("pneumonia", "tuberculosis", "pleural_effusion", "collapsed_lun
 _cache = {}
 
 
+DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "models" / "lung_xray.onnx"
+
+
 def _paths():
     path = (os.environ.get(MODEL_ENV) or "").strip()
-    if not path:
+    if path.lower() in ("0", "off", "false", "no"):
         return None, None
-    onnx = Path(path)
+    onnx = Path(path) if path else DEFAULT_MODEL
     return onnx, onnx.with_suffix(".json")
 
 
