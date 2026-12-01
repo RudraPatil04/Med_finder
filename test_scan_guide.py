@@ -398,6 +398,7 @@ class LungModelV3Tests(LungModelTests.__bases__[0]):
         m = self.run_v3([0.0261, 0.7794, 0.4449])["lung_model"]
         flagged = [r["class"] for r in m["classes"] if r["flagged"]]
         self.assertEqual(flagged, ["emphysema"])
+        self.assertEqual((m["top_class"], m["top_percent"]), ("emphysema", 44))
         self.assertIn("Emphysema", m["headline"])
         self.assertNotIn("condition", m)  # no sourced COPD card yet
 

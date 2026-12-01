@@ -156,7 +156,7 @@ def _check_v3(probs, meta):
     caution = (f"Healthy adults from a hospital it never saw were flagged {_pct(headline_metrics.get('montgomery_healthy_flagged_any_disease', 0.25))} "
                "of the time. Phone photos of films are harder than the test images.")
     return {"label": label, "headline": headline, "advice": advice, "top_class": top_key,
-            "top_percent": max(r["percent"] for r in rows), "card_key": card_key, "classes": rows,
+            "top_percent": next((r["percent"] for r in rows if r["class"] == top_key), None), "card_key": card_key, "classes": rows,
             "external_note": caution, "version": 3}
 
 
