@@ -1,0 +1,10 @@
+draft.created:
+  draftId  b065883d-608b-4279-b5a5-4efcb9a13e6e
+  title    Med Finder - Health Workspace
+  preview  https://p.superdesign.dev/draft/b065883d-608b-4279-b5a5-4efcb9a13e6e
+  canvas   https://superdesign.dev/teams/b43501e3-50cb-47e8-9713-fb6c56595205/projects/c0d6c095-be80-409d-8dc9-d35089a6a29c
+  credits  17
+
+help[2]:
+  Run `superdesign iterate-design-draft --draft-id b065883d-608b-4279-b5a5-4efcb9a13e6e -p "<direction>" --mode branch` to explore variations of this draft (the main design tool)
+  Run `superdesign get-design --draft-id b065883d-608b-4279-b5a5-4efcb9a13e6e` to fetch the generated HTML

@@ -1,0 +1,10 @@
+draft.created:
+  draftId  1fb18934-2f5b-4e9a-afb6-b4d65c38fd33
+  title    Med Finder Home Page
+  preview  https://p.superdesign.dev/draft/1fb18934-2f5b-4e9a-afb6-b4d65c38fd33
+  canvas   https://superdesign.dev/teams/b43501e3-50cb-47e8-9713-fb6c56595205/projects/c0d6c095-be80-409d-8dc9-d35089a6a29c
+  credits  13.5
+
+help[2]:
+  Run `superdesign iterate-design-draft --draft-id 1fb18934-2f5b-4e9a-afb6-b4d65c38fd33 -p "<direction>" --mode branch` to explore variations of this draft (the main design tool)
+  Run `superdesign get-design --draft-id 1fb18934-2f5b-4e9a-afb6-b4d65c38fd33` to fetch the generated HTML

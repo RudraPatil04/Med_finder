@@ -1,0 +1,10 @@
+draft.created:
+  draftId  95490b79-be42-4729-9f46-b018d805b169
+  title    Med Finder - Price Comparison
+  preview  https://p.superdesign.dev/draft/95490b79-be42-4729-9f46-b018d805b169
+  canvas   https://superdesign.dev/teams/b43501e3-50cb-47e8-9713-fb6c56595205/projects/c0d6c095-be80-409d-8dc9-d35089a6a29c
+  credits  16
+
+help[2]:
+  Run `superdesign iterate-design-draft --draft-id 95490b79-be42-4729-9f46-b018d805b169 -p "<direction>" --mode branch` to explore variations of this draft (the main design tool)
+  Run `superdesign get-design --draft-id 95490b79-be42-4729-9f46-b018d805b169` to fetch the generated HTML

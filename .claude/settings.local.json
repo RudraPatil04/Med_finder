@@ -4,7 +4,14 @@
       "Bash(sqlite3 D:/MED_FINDER/database/medfinder.db \"SELECT COUNT\\(*\\) as total_records FROM medicines;\")",
       "Bash(sqlite3 D:/MED_FINDER/database/medfinder.db \".schema medicines\")",
       "Bash(git add *)",
-      "Bash(git commit -m 'Exclude large datasets and database from version control *)"
+      "Bash(git commit -m 'Exclude large datasets and database from version control *)",
+      "Bash(git commit -m 'Prevent duplicate medicine insertions when saving from external API *)",
+      "Bash(start *)",
+      "Bash(python *)",
+      "Bash(git commit -m 'Fix medicine card grid alignment with proper CSS Grid layout *)",
+      "Bash(git push *)",
+      "Bash(curl -s http://127.0.0.1:5000/api/ocr -X POST -F \"file=@README.md\")",
+      "Bash(curl -s \"http://127.0.0.1:5000/api/disease?q=diabetes\")"
     ]
   },
   "hooks": {

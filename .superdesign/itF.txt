@@ -1,0 +1,10 @@
+drafts.created[1]{title,draftId,preview}:
+  Med Finder - Advanced Health Workspace,b065883d-608b-4279-b5a5-4efcb9a13e6e,https://p.superdesign.dev/draft/b065883d-608b-4279-b5a5-4efcb9a13e6e
+canvas: https://superdesign.dev/teams/b43501e3-50cb-47e8-9713-fb6c56595205/projects/c0d6c095-be80-409d-8dc9-d35089a6a29c
+credits: 9.5
+
+help[4]:
+  Run `superdesign get-design --draft-id <draftId>` to fetch the generated HTML
+  Run `superdesign iterate-design-draft --draft-id <draftId> -p "<direction>" --mode branch` to explore variations of this draft (the main design tool)
+  Run `superdesign iterate-design-draft --draft-id <draftId> -p "<direction>" --mode replace --from-version <n>` to iterate from an earlier version instead of the current head
+  Run `superdesign revert-design-draft --draft-id <draftId> --to-version <n>` to restore a prior version as the current head (no generation)
