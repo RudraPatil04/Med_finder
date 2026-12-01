@@ -162,7 +162,7 @@ source CSV), `etl/import_jan_aushadhi.py --pdf … --edition 2025 --edition-date
 Tests (unittest, offline, 83 focused tests):
 `test_search_suggestions`, `test_api_fallback_cache`, `test_prescription_ocr`,
 `test_drug_catalog_client`, `test_backfill_compositions`, `test_repair_ingredient_prefixes`,
-`test_drugsetu_enrichment`, `test_search_ranking`. `test_api_fallback.py` and `test_clean.py` contain 0 test cases.
+`test_drugsetu_enrichment`, `test_search_ranking`. `test_clean.py` contains 0 test cases.
 
 ## Problems to fix, in priority order
 
@@ -218,9 +218,9 @@ Tests (unittest, offline, 83 focused tests):
 
 - `.claude/settings.local.json` is tracked but intentionally left modified locally — it holds
   machine-specific permissions; do not commit or "fix" it.
-- `.qoder/` (agent skills) and `datasets/Jan-Aushadhi-Drug-Code-List-2025.pdf` are untracked.
-- `backend/medicine_service.py` is an empty legacy file; the real one is
-  `backend/services/medicine_service.py`.
+- `datasets/Jan-Aushadhi-Drug-Code-List-2025.pdf` is untracked.
+- The medicine service lives in `backend/services/medicine_service.py` (the empty legacy
+  `backend/medicine_service.py` was removed on 2026-12-01).
 - Windows: console encoding needs UTF-8 (`etl` scripts force it); SQLite handles are closed in
   `finally` in `backend/database.py` so temp-DB tests can clean up.
 - Static asset versions live in `templates/base.html` (`v=20261127-1`); bump them when editing
