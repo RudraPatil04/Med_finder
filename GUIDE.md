@@ -53,6 +53,19 @@ The dated history of every change is in [AGENTS.md](AGENTS.md).
 
 ## 2. Run it on your computer (step by step)
 
+**The whole install in order (details for each step below):**
+
+1. Install **Python 3.12** and **Git** (and Tesseract only if you will not use a Gemini key). → 2.1
+2. Clone the repository: `git clone https://github.com/RudraPatil04/Med_finder.git`, then `cd Med_finder`. → 2.2
+3. Create the virtual environment: `py -3.12 -m venv venv` (Windows) or `python3.12 -m venv venv` (Mac/Linux). → 2.3
+4. Install the packages: `venv\Scripts\python.exe -m pip install -r requirements.txt` (Mac/Linux: `venv/bin/python ...`). → 2.3
+5. Put the database at `database/medfinder.db` (get it from the owner, see section 3). → 2.4
+6. Optional: put the lung model files in `models/` (from the owner). → section 3
+7. Optional: set `GEMINI_API_KEY`, then open a **new** terminal. → 2.5
+8. Start the app: `venv\Scripts\python.exe -m backend.app`. → 2.6
+9. Open http://127.0.0.1:5000 and search `Dolo 650`. → 2.7
+10. Run the tests, then the two evals. → section 9
+
 ### 2.1 Install these first
 
 | Tool | Version | Why | Where |
@@ -544,9 +557,14 @@ Med_finder/
 ├── static/                     JavaScript, CSS, icons
 ├── etl/                        scripts that build and repair the database
 ├── eval/                       search and alternatives accuracy checks
-├── database/                   medfinder.db goes here (not in git)
-├── datasets/                   source CSV/PDF go here (not in git)
-├── models/                     lung model files go here (not in git)
+├── database/                   PUT medfinder.db HERE (234 MB, not in git)
+├── datasets/                   source CSV/PDF go here (not in git; only needed to rebuild)
+├── models/                     PUT lung_xrv.onnx + lung_xrv.json HERE (optional, not in git)
+├── uploads/, reports/          temporary files the app writes (not in git)
+├── venv/                       your virtual environment, made in step 3 (not in git)
+├── deploy/                     cloud deploy files: fetch_database.py, start_cloud.sh,
+│                               requirements-cloud.txt, README.md (arrive with PR #6)
+├── Dockerfile, wsgi.py, .github/workflows/keep-awake.yml   also from PR #6 (cloud only)
 ├── test_*.py                   unit tests
 ├── requirements.txt            Python packages
 ├── start.bat / start.sh        start scripts
