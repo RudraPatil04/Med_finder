@@ -230,9 +230,12 @@
         result.hidden = false;
     }
 
-    function showMessage(message) {
+    function showMessage(message, photo) {
         result.hidden = false;
-        result.innerHTML = '<p class="report-offline">' + esc(message) + "</p>";
+        // Keep the uploaded photo in view next to the message, so an upload never looks lost.
+        result.innerHTML = (photo ? '<div class="report-offline ic-failed"><img class="ic-thumb" src="' + esc(photo) +
+            '" alt="Your uploaded photo"><p>' + esc(message) + "</p></div>" :
+            '<p class="report-offline">' + esc(message) + "</p>");
         announce(message);
     }
 
@@ -249,7 +252,8 @@
             })
             .then(function (data) {
                 if (!data.success) {
-                    showMessage(data.message || "The file could not be read.");
+                    showMessage(data.message || "The file could not be read.", currentPreview);
+                    if (currentPreview) result.scrollIntoView({ behavior: "smooth", block: "start" });
                     if (data.scanner_url) {
                         result.innerHTML += '<p><a class="pf-btn outline small" href="' + safeUrl(data.scanner_url) + '">Open the prescription scanner</a></p>';
                     }
