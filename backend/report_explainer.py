@@ -231,6 +231,20 @@ def _conditions_for(topics, terms=None):
     return [scan_conditions.card(k) for k in keys[:3]]
 
 
+def _scan_unchecked_message(expected, ai_error=""):
+    """What to tell someone whose X-ray or MRI photo could not be checked by the AI."""
+    name = "MRI" if expected == "mri" else "X-ray"
+    if "429" in ai_error:
+        reason = "the free AI service has used up its limit for now"
+    elif not ai_error:
+        reason = "the AI did not give a usable answer"
+    else:
+        reason = "the AI service could not be reached"
+    return (f"Your {name} photo was received, but it could not be checked because {reason}. "
+            "Please try again in a few minutes. If you have the written report, you can upload it "
+            "or paste its text in the Report box instead.")
+
+
 def explain(text="", images=None, expected=None):
     """The full explanation for a report given as text and/or images.
 
@@ -246,13 +260,21 @@ def explain(text="", images=None, expected=None):
     if use_ai and images and not text:
         parts = [_image_part(image) for image in images[:3]]
         parts.append({"text": "Check the picture above."})
+        ai_error = ""
         try:
             checked = scan_image.parse(_post(parts, deadline, scan_image.prompt(expected)), expected)
         except Exception as error:
             print(f"Scan image check: AI unavailable ({error})")
+            ai_error = str(error)
             checked = None
         if checked is None:
             result["ai_status"] = "unavailable"
+            if expected in ("xray", "mri"):
+                # A photo of the scan itself has no report text, so local OCR cannot help:
+                # say plainly that the AI check did not run, instead of "no report text".
+                result.update(success=False, kind="scan_unchecked", message=_scan_unchecked_message(
+                    expected, ai_error))
+                return result
         elif checked["kind"] == "scan_image":
             result.update(kind="scan_image", ai_status="ok", image_check=checked,
                           image_label=("AI aid from Gemini, not a diagnosis. Gemini is a general AI, not trained "
