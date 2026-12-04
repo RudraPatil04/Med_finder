@@ -1589,7 +1589,7 @@
         });
 
         document.querySelector("[data-new-chat]").addEventListener("click", function () {
-            messages.innerHTML = '<div class="chat-row ai"><span class="avatar-icon icon icon-bot"></span><div class="bubble">Hi. I am your MED FINDER assistant. Ask what a medicine contains or where to find same-composition options.</div></div>';
+            messages.innerHTML = '<div class="chat-row ai"><span class="avatar-icon icon icon-bot"></span><div class="bubble">Hi. I am your Med Finder assistant. Ask what a medicine contains or where to find same-composition options.</div></div>';
             suggestions.hidden = false;
         });
 
