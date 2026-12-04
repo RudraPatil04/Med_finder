@@ -1006,6 +1006,8 @@ h1, h2, h3, h4 {
 .report-offline { background: var(--sage); }
 .scans-disclaimer .icon, .scans-urgent .icon, .report-disclaimer .icon, .report-offline .icon { flex: none; margin-top: 3px; color: var(--teal); }
 .scans-urgent .icon { color: var(--rx-red); }
+.report-offline.ic-failed { align-items: center; flex-wrap: wrap; }
+.report-offline.ic-failed p { margin: 0; flex: 1 1 220px; }
 
 .scan-tabs {
     display: flex;

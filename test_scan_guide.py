@@ -229,6 +229,35 @@ class ScanImageTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertIn("needs a Gemini key", result["message"])
 
+    def test_xray_photo_when_ai_quota_is_used_up_says_so_without_ocr(self):
+        with mock.patch("requests.post", return_value=mock.Mock(status_code=429)), \
+                mock.patch.object(report_explainer, "_local_ocr") as ocr:
+            result = report_explainer.explain("", [self.image], "xray")
+        ocr.assert_not_called()
+        self.assertFalse(result["success"])
+        self.assertEqual(result["kind"], "scan_unchecked")
+        self.assertIn("X-ray photo was received", result["message"])
+        self.assertIn("used up its limit", result["message"])
+        self.assertNotIn("report text", result["message"])
+
+    def test_mri_photo_when_ai_unreachable_says_so(self):
+        import requests
+
+        with mock.patch("requests.post", side_effect=requests.ConnectionError()), \
+                mock.patch.object(report_explainer, "_local_ocr") as ocr:
+            result = report_explainer.explain("", [self.image], "mri")
+        ocr.assert_not_called()
+        self.assertEqual(result["kind"], "scan_unchecked")
+        self.assertIn("MRI photo was received", result["message"])
+        self.assertIn("could not be reached", result["message"])
+
+    def test_report_box_photo_still_falls_back_to_local_ocr(self):
+        with mock.patch("requests.post", return_value=mock.Mock(status_code=429)), \
+                mock.patch.object(report_explainer, "_local_ocr", return_value="") as ocr:
+            result = report_explainer.explain("", [self.image], None)
+        ocr.assert_called_once()
+        self.assertNotEqual(result.get("kind"), "scan_unchecked")
+
     def test_every_scan_has_sourced_condition_cards(self):
         for scan in scan_guide.get_guide()["scans"]:
             self.assertGreaterEqual(len(scan["conditions"]), 4, scan["id"])
