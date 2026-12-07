@@ -17,6 +17,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
+from backend import ocr_service
 from backend.routes.medicine_routes import medicine_bp
 
 
@@ -74,7 +75,7 @@ def scanner_page():
     return render_template(
         "scan_medicine.html",
         cloud_ocr=bool(os.environ.get("GOOGLE_VISION_API_KEY", "").strip()),
-        gemini_ocr=bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+        gemini_ocr=bool(ocr_service._gemini_keys()),
     )
 
 

@@ -148,6 +148,18 @@ export GEMINI_API_KEY="paste-your-key-here"
 
 (Add that line to `~/.zshrc` or `~/.bashrc` to keep it.)
 
+**A second key for when the first one's free quota runs out** (optional). Make it in a
+**different Google Cloud project** (AI Studio, "Get API key", "Create API key in new
+project"): keys in the same project share one quota, so a second key there does not help.
+
+```bat
+setx GEMINI_API_KEY_2 "paste-the-second-key-here"
+```
+
+Again, open a **new** terminal afterwards. On Mac / Linux use `export GEMINI_API_KEY_2=...`.
+More keys go in `GEMINI_API_KEY_3` up to `GEMINI_API_KEY_9`, or as a comma-separated list
+in one variable (`"key-two,key-three"`). With no second key nothing changes.
+
 Never put a key in a file inside this folder, never commit it, never paste it in an issue.
 
 ### 2.6 Start the app
@@ -314,8 +326,16 @@ Only names are listed here, never values.
   says "AI is off on this computer" and cannot check photos, but a typed or pasted report
   and the written guide still work; the assistant gives its rule-based answers. Search,
   alternatives, prices and the disease guide do not need it.
-- **Extra keys**: `GEMINI_API_KEY_2` up to `GEMINI_API_KEY_9`. When one key's free quota
-  runs out, the next is used for an hour (`ocr_service.py`, `GEMINI_KEY_VARIABLES`).
+- **Extra keys**: `GEMINI_API_KEY_2` up to `GEMINI_API_KEY_9`; each may also hold a
+  comma-separated list. When Google answers 429 / "RESOURCE_EXHAUSTED" on every model for
+  one key, the same request is retried with the next key, and the used-up key rests for an
+  hour (`ocr_service.py`, `GEMINI_KEY_VARIABLES`, `_gemini_keys`). This covers every Gemini
+  caller: the prescription scanner, the X-ray/MRI/report boxes on `/scans`, and the
+  assistant. Only when every key fails does the existing fallback take over (Vision, then
+  Tesseract for prescriptions; the "AI busy / not available" message on `/scans`; rule-based
+  answers in the assistant). A rejected key (400/401/403) also hands over to the next one.
+  Logs name keys only by variable (for example `GEMINI_API_KEY_2`), never the key itself.
+  Each key must come from its own Google Cloud project (see 2.5).
 - **Model choice** (optional): `GEMINI_MODEL`, `GEMINI_REPORT_MODEL`,
   `GEMINI_ASSISTANT_MODEL`. Defaults are `gemini-flash-latest`, `gemini-3.5-flash` and
   `gemini-flash-lite-latest`, tried in turn when one is unavailable.
@@ -351,6 +371,7 @@ deploy branch (section 10).
 | `MEDFINDER_DB_REPO` | no | `RudraPatil/medfinder-db` |
 | `MEDFINDER_DB_FILE` | no | file name in the dataset (default `medfinder.db`) |
 | `GEMINI_API_KEY` | **yes** | same as 5.1 |
+| `GEMINI_API_KEY_2` | **yes** | optional second key (own Google Cloud project), used when the first key's quota runs out; add it with "Add Environment Variable", save, and let Render redeploy |
 | `MEDFINDER_LIVE_PRICES` | no | set to `0` in the Dockerfile: PharmEasy often blocks cloud servers |
 | `PORT` | no | set by Render; gunicorn listens on it |
 | `MEDFINDER_THREADS` | no | gunicorn threads (default 8) |
@@ -585,7 +606,7 @@ Med_finder/
 | "AI is off on this computer" on /scans, or the scanner says Gemini was skipped | `GEMINI_API_KEY` not visible to this terminal | set it (section 2.5), then open a **new** terminal and start again |
 | Scanner gives poor results without a key | Tesseract reads printed text only, not handwriting | use a Gemini key |
 | "Tesseract OCR is not installed on the server" | Tesseract not installed or not found | install it (section 2.1) or set `TESSERACT_CMD` to its full path |
-| Gemini errors 429 / "quota" | free daily limit used up | wait (resets daily), or add `GEMINI_API_KEY_2` from another Google project |
+| Gemini errors 429 / "quota" | free daily limit used up | wait (resets daily), or add `GEMINI_API_KEY_2` from another Google project (section 2.5; on Render, section 5.4). The log then shows "switching to GEMINI_API_KEY_2" |
 | Medicine pages slow, prices not updating | PharmEasy rate-limits (HTTP 405) after about 800 lookups | start with `MEDFINDER_LIVE_PRICES=0`; stored prices are used |
 | "Address already in use" / port 5000 busy | another copy is running (on Mac, AirPlay Receiver uses port 5000) | stop the other copy, or turn off AirPlay Receiver in System Settings |
 | Public site takes 1 to 2 minutes | Render free plan was asleep | wait; open it 15 minutes before you need it |

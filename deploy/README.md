@@ -23,7 +23,12 @@ Hugging Face is used only to store the database privately.)
 3. Environment variables on the service:
    - `HF_TOKEN` = the read token (secret)
    - `MEDFINDER_DB_REPO` = `<hf-user>/medfinder-db`
-   - `GEMINI_API_KEY` = the AI Studio key (optional `GEMINI_API_KEY_2` ...)
+   - `GEMINI_API_KEY` = the AI Studio key (secret)
+   - optional `GEMINI_API_KEY_2` = a second AI Studio key from a **different** Google Cloud
+     project (secret). Used automatically when the first key's free quota runs out
+     (HTTP 429). More keys: `GEMINI_API_KEY_3` ... `_9`, or a comma-separated list.
+     To add one later: Render dashboard, the service, "Environment", "Add Environment
+     Variable", "Save, rebuild, and deploy".
 4. Health check path: `/health`. Deploy. The site is `https://<service-name>.onrender.com`.
 
 To update the code: push to the branch Render watches (auto-deploy) or "Manual Deploy".
