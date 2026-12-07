@@ -33,7 +33,7 @@ First decide what the picture is:
 Return ONLY a JSON object with these keys:
 "kind": "report", "prescription", "scan_image" or "other".
 "report_text": for "report" only, a faithful transcription of the report BODY. Leave out the letterhead, clinic or hospital name, doctor names and qualifications, lists of specialities or services, patient names, phone numbers, ID numbers, addresses and timings. Else "".
-For "prescription" also fill "medicines": a list, one object per medicine, in the order written, with keys "name" (brand and strength as printed), "composition" (ingredients as printed, or ""), "dose" (as printed, for example "1-0-1"), "timing" (for example "After food", "Before breakfast"), "how_often" (for example "Daily", "Alternate day", "SOS"), "duration" (for example "10 days", "4 months"), "written_reason" (any handwritten or printed reason next to that medicine, spelled out in plain words, for example "urine infection"; else ""), "general_use" (one short plain sentence on what this medicine is commonly used for in general, not about this person; else ""). "vitals": a list of the measurements written on the page, each {"name": "Blood pressure", "value": "130/84 mmHg"} copied as written (blood pressure, pulse, SpO2, temperature, weight, height, BMI); else []. "advice": a list of the doctor's advice and tests advised, each {"item": as written with abbreviations spelled out, for example "Ultrasound (USG) of the abdomen and pelvis", "meaning": one plain sentence on what this test or advice is and why such a test is generally done}; else []. "notes": a list of other handwritten notes in plain words (for example "Review after 10 days"), never patient details; else []. Copy only what is written; do not add medicines, doses, reasons or vitals. The rule below about not naming medicines does not apply to copying a prescription.
+For "prescription" also fill "medicines": a list, one object per medicine, in the order written, with keys "name" (brand and strength as printed), "composition" (ingredients as printed, or ""), "dose" (as printed, for example "1-0-1"), "timing" (for example "After food", "Before breakfast"), "how_often" (for example "Daily", "Alternate day", "SOS"), "duration" (for example "10 days", "4 months"), "written_reason" (any handwritten or printed reason next to that medicine, spelled out in plain words, for example "urine infection"; else ""), "general_use" (one short plain sentence on what this medicine is commonly used for in general, not about this person; else ""), "unclear" (a list of the keys among "name", "dose", "timing", "how_often", "duration" and "written_reason" that are hard to read in the photo, so you are guessing; else []). "vitals": a list of the measurements written on the page, each {"name": "Blood pressure", "value": "130/84 mmHg"} copied as written (blood pressure, pulse, SpO2, temperature, weight, height, BMI); else []. "advice": a list of the doctor's advice and tests advised, each {"item": as written with abbreviations spelled out, for example "Ultrasound (USG) of the abdomen and pelvis", "meaning": one plain sentence on what this test or advice is and why such a test is generally done}; else []. "notes": a list of other handwritten notes in plain words (for example "Review after 10 days"), never patient details; else []. Copy only what is written; do not add medicines, doses, reasons or vitals. The rule below about not naming medicines does not apply to copying a prescription.
 For "scan_image" also fill:
 "modality": one of "xray", "ct", "mri", "ultrasound", or "unknown".
 "body_part": short plain name, for example "left wrist", "chest", "knee", "brain".
@@ -139,6 +139,7 @@ def parse(text, expected=None):
 
 PRESCRIPTION_FIELDS = (("name", 80), ("composition", 160), ("dose", 30), ("timing", 60),
                        ("how_often", 40), ("duration", 40), ("written_reason", 80), ("general_use", 200))
+UNCLEAR_FIELDS = ("name", "dose", "timing", "how_often", "duration", "written_reason")
 # AI-written explanations must not diagnose or reassure; such lines are dropped, not shown.
 UNSAFE_TEXT = re.compile(
     r"\b(you have|you are suffering|you suffer|diagnos(?:is|ed) (?:is|with)|prognosis|is normal|"
@@ -177,6 +178,8 @@ def _prescription(data):
         clean = _medicine_name(row["name"])
         row["name_unclear"] = clean != " ".join(row["name"].split())
         row["name"] = clean
+        flagged = " ".join(str(f).lower() for f in _as_list(item.get("unclear")))
+        row["unclear"] = [k for k in UNCLEAR_FIELDS if k in flagged.replace(" ", "_")]
         has_detail = any(row[k] for k in ("composition", "dose", "timing", "how_often", "duration"))
         if len(re.sub(r"[^A-Za-z]", "", row["name"])) >= 3 and has_detail:
             medicines.append(row)

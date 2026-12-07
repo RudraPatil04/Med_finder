@@ -99,6 +99,69 @@ def explain_dose(dose):
     return taken[0] if len(taken) == 1 else ", ".join(taken[:-1]) + " and " + taken[-1]
 
 
+# Common prescription shorthand, spelled out. Only whole words are replaced.
+SHORTHAND = {
+    "od": "once a day", "qd": "once a day", "bd": "twice a day", "bid": "twice a day",
+    "tds": "three times a day", "tid": "three times a day", "qid": "four times a day",
+    "hs": "at bedtime", "sos": "only when needed (SOS)", "prn": "only when needed",
+    "stat": "once, straight away", "ac": "before food", "pc": "after food",
+    "bbf": "before breakfast", "abf": "after breakfast", "qod": "every other day",
+}
+_UNIT_WORDS = {"d": "day", "day": "day", "days": "day", "dys": "day", "w": "week", "wk": "week", "wks": "week",
+               "week": "week", "weeks": "week", "m": "month", "mo": "month", "mon": "month", "month": "month",
+               "months": "month", "y": "year", "yr": "year", "year": "year", "years": "year"}
+_FRACTION_UNITS = {"7": "day", "52": "week", "12": "month"}  # "1/52" = 1 week, "2/12" = 2 months
+_OPEN_DURATIONS = re.compile(r"^(continue|cont\.?|to continue|long term|lifelong|till review|until review|"
+                             r"as advised|sos|when needed|as needed|stat|once)$", re.I)
+
+
+def plain_words(text):
+    """'BD after food' -> 'twice a day after food'; '' when nothing needed spelling out."""
+    words = re.split(r"(\W+)", text or "")
+    changed = [SHORTHAND.get(w.lower().strip("."), w) if w.strip(".").isalpha() else w for w in words]
+    out = "".join(changed)
+    return out if out != (text or "") else ""
+
+
+def explain_duration(duration):
+    """(plain, readable): '5d' -> ('5 days', True), '1/52' -> ('1 week', True), 'x3 doys' -> ('', False)."""
+    text = " ".join((duration or "").lower().replace("×", "x").split()).strip(" .")
+    text = re.sub(r"^(x|for)\s*", "", text)
+    if not text:
+        return "", True
+    if _OPEN_DURATIONS.match(text):
+        return plain_words(text) or "", True
+    match = re.fullmatch(r"(\d+(?:\.\d+)?|½|one|two|three|four|five|six|seven|ten)\s*/\s*(7|52|12)", text)
+    if match:
+        amount, unit = match.group(1), _FRACTION_UNITS[match.group(2)]
+    else:
+        match = re.fullmatch(r"(\d+(?:\.\d+)?|½|one|two|three|four|five|six|seven|ten)\s*([a-z]+)\.?", text)
+        if not match or match.group(2) not in _UNIT_WORDS:
+            return "", False
+        amount, unit = match.group(1), _UNIT_WORDS[match.group(2)]
+    if amount == "½":
+        amount = "half a"
+    plural = "" if amount in ("1", "one", "half a") else "s"
+    return f"{amount} {unit}{plural}", True
+
+
+FIELD_NAMES = {"name": "medicine name", "dose": "dose", "timing": "timing", "how_often": "how often",
+               "duration": "number of days", "written_reason": "written reason"}
+
+
+def _checks(row, dose_plain, duration_ok):
+    """Plain names of the parts of one medicine to check against the paper."""
+    fields = list(row.get("unclear") or [])
+    if row.get("name_unclear") and "name" not in fields:
+        fields.insert(0, "name")
+    if not duration_ok and "duration" not in fields:
+        fields.append("duration")
+    dose = (row.get("dose") or "").strip()
+    if dose and not dose_plain and re.search(r"\d\s*[-–]\s*\d", dose) and "dose" not in fields:
+        fields.append("dose")  # looks like a 1-0-1 pattern but does not read as one
+    return [FIELD_NAMES[f] for f in FIELD_NAMES if f in fields]
+
+
 def _use(medicine):
     uses = []
     for part in re.split(r"\s*(?:\+|,|&|\band\b)\s*", medicine.get("composition") or ""):
@@ -128,7 +191,12 @@ def build(checked):
     for row in checked["medicines"]:
         use, use_source = _use(row)
         query = search_query(row)
-        medicines.append({**row, "dose_plain": explain_dose(row.get("dose")), "use": use,
+        dose_plain = explain_dose(row.get("dose"))
+        duration_plain, duration_ok = explain_duration(row.get("duration"))
+        medicines.append({**row, "dose_plain": dose_plain, "duration_plain": duration_plain,
+                          "timing_plain": plain_words(row.get("timing")),
+                          "how_often_plain": plain_words(row.get("how_often")),
+                          "check": _checks(row, dose_plain, duration_ok), "use": use,
                           "use_source": use_source, "search_url": "/search?q=" + quote_plus(query)})
     vitals = []
     for row in checked.get("vitals") or []:
@@ -139,9 +207,32 @@ def build(checked):
         reason = row.get("written_reason")
         if reason and reason.lower() not in (r.lower() for r in reasons):
             reasons.append(reason)
-    return {"medicines": medicines, "vitals": vitals, "vitals_note": VITALS_NOTE if vitals else "",
+    return {"summary": _summary(medicines, vitals, checked), "medicines": medicines, "vitals": vitals, "vitals_note": VITALS_NOTE if vitals else "",
             "advice": checked.get("advice") or [], "notes": checked.get("notes") or [],
             "reasons": reasons, "note": NOTE}
+
+
+def _count(number, word):
+    return f"{number} {word}{'' if number == 1 else 's'}"
+
+
+def _summary(medicines, vitals, checked):
+    """Short lines at the top: what was read, and what to check against the paper."""
+    parts = [_count(len(medicines), "medicine")]
+    if vitals:
+        parts.append(_count(len(vitals), "measurement"))
+    advice = len(checked.get("advice") or [])
+    if advice:
+        parts.append(_count(advice, "test or advice item"))
+    lines = ["We read " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]) + " on the page."]
+    unclear = sum(1 for m in medicines if m["check"])
+    if unclear:
+        lines.append(f"{_count(unclear, 'medicine')} {'has' if unclear == 1 else 'have'} handwriting that may be "
+                     "misread. They are marked “Check on the paper”.")
+    outside = sum(1 for v in vitals if v["tone"] in ("watch", "urgent"))
+    if outside:
+        lines.append(f"{_count(outside, 'measurement')} {'is' if outside == 1 else 'are'} outside the usual adult range.")
+    return lines
 
 
 _DOSE_LINE = re.compile(r"\b(tab|tablet|cap|capsule|syp|syrup|inj|drops?|ointment|cream)\b|\b\d\s*-\s*\d\s*-\s*\d\b", re.I)

@@ -22,7 +22,7 @@ import os
 import re
 import time
 
-from backend import lung_model, ocr_service, prescription_reader, scan_conditions, scan_guide, scan_image
+from backend import lung_model, ocr_service, prescription_reader, report_values, scan_conditions, scan_guide, scan_image
 
 AI_FLAG = "MEDFINDER_AI_REPORTS"
 AI_TIMEOUT_SECONDS = 35.0
@@ -349,6 +349,8 @@ def explain(text="", images=None, expected=None):
 
     result["report_text"] = text
     result.update(scan_guide.offline_explanation(text))
+    result["impression"] = report_values.impression(text)
+    result["measurements"] = report_values.measurements(text)
     result["conditions"] = _conditions_for(result.get("topics"), result.get("terms"))
     if result["ai"] is None:
         result["offline_message"] = (

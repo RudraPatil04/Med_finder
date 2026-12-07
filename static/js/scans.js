@@ -38,13 +38,38 @@
             '<a class="pf-btn small marigold" href="https://www.google.com/maps/search/hospital+near+me" target="_blank" rel="noopener">Find a hospital</a></div></div>';
     }
 
-    function aiBlock(ai) {
+    function inShortBlock(ai) {
         if (!ai) return "";
+        return '<article class="report-card ai report-inshort"><p class="report-tag">' + esc(ai.label) + "</p>" +
+            '<h3>In short' + (ai.scan_type ? ': <span class="report-scan-type">' + esc(ai.scan_type) + "</span>" : "") + "</h3>" +
+            '<p class="report-summary">' + esc(ai.summary) + "</p></article>";
+    }
+
+    function impressionBlock(lines) {
+        if (!lines || !lines.length) return "";
+        return '<article class="report-card report-impression"><h3>What the report concludes</h3>' +
+            '<p class="report-tag plain">Copied word for word from the “Impression” or “Conclusion” of your report. ' +
+            "This is the part to go through first with your doctor.</p>" +
+            "<ul>" + lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></article>";
+    }
+
+    function measurementsBlock(rows) {
+        if (!rows || !rows.length) return "";
+        return '<article class="report-card report-measures"><h3>Measurements with a normal range</h3>' +
+            '<p class="report-tag plain">Each value is compared only with the normal range printed next to it on your report. ' +
+            "A value outside the range is something to ask your doctor about, not a diagnosis.</p>" +
+            '<ul class="measure-list">' + rows.map(function (m) {
+                return '<li class="measure ' + esc(m.tone) + '"><span class="measure-name">' + esc(m.name) + "</span>" +
+                    '<span class="measure-value"><strong>' + esc(m.value) + "</strong><small>Normal: " + esc(m.range) + "</small></span>" +
+                    '<span class="measure-status">' + esc(m.status) + "</span></li>";
+            }).join("") + "</ul></article>";
+    }
+
+    function aiBlock(ai) {
+        if (!ai || (!(ai.terms && ai.terms.length) && !(ai.questions && ai.questions.length))) return "";
         var html = '<article class="report-card ai"><p class="report-tag">' + esc(ai.label) + "</p>";
-        if (ai.scan_type) html += "<h3>" + esc(ai.scan_type) + "</h3>";
-        html += '<p class="report-summary">' + esc(ai.summary) + "</p>";
         if (ai.terms && ai.terms.length) {
-            html += "<h4>Words from your report</h4><dl class=\"term-list\">" + ai.terms.map(function (t) {
+            html += "<h3>Words from your report</h3><dl class=\"term-list\">" + ai.terms.map(function (t) {
                 return "<div><dt>" + esc(t.term) + "</dt><dd>" + esc(t.meaning) + "</dd></div>";
             }).join("") + "</dl>";
         }
@@ -162,7 +187,10 @@
     function prescriptionBlock(data) {
         var p = data.prescription || {};
         var html = '<div class="rx-result"><h3 class="report-sub">Your prescription in plain words</h3>' +
-            '<p class="rx-label"><span class="icon icon-info" aria-hidden="true"></span>' + esc(data.image_label) + "</p>";
+            '<p class="rx-label"><span class="icon icon-info" aria-hidden="true"></span>' + esc(data.image_label) + "</p>" +
+            (p.summary && p.summary.length ? '<div class="rx-summary">' + p.summary.map(function (line, i) {
+                return "<p" + (i ? ' class="rx-summary-note"' : "") + ">" + esc(line) + "</p>";
+            }).join("") + "</div>" : "");
         if (p.vitals && p.vitals.length) {
             html += '<h4>Measurements on the page</h4><ul class="rx-vitals">' + p.vitals.map(function (v) {
                 return '<li class="rx-vital' + (v.tone ? " " + esc(v.tone) : "") + '"><span>' + esc(v.name) + "</span><strong>" +
@@ -175,13 +203,20 @@
         }
         html += '<h4>Medicines</h4><p class="rx-small">Tap a medicine to see products with the same ingredients and their prices. ' +
             "Ask your doctor or pharmacist before switching brands.</p><ol class=\"rx-meds\">" + (p.medicines || []).map(function (m) {
-            var when = [m.dose_plain || m.dose, m.timing, m.how_often, m.duration ? "for " + m.duration : ""].filter(Boolean);
-            return '<li class="rx-med"><a class="rx-name" href="' + safeUrl(m.search_url) + '">' + esc(m.name) +
+            var duration = m.duration_plain || m.duration;
+            var when = [m.dose_plain || m.dose, m.timing_plain || m.timing, m.how_often_plain || m.how_often,
+                duration ? (/^\d|^half/.test(duration) ? "for " : "") + duration : ""].filter(Boolean);
+            var written = [m.dose_plain ? m.dose : "", m.timing_plain ? m.timing : "", m.how_often_plain ? m.how_often : "",
+                m.duration_plain && m.duration_plain !== m.duration ? m.duration : ""].filter(Boolean);
+            var check = m.check || [];
+            return '<li class="rx-med' + (check.length ? " rx-check" : "") + '"><a class="rx-name" href="' + safeUrl(m.search_url) + '">' + esc(m.name) +
                 ' <span class="icon icon-search" aria-hidden="true"></span></a>' +
-                (m.name_unclear ? ' <span class="rx-small">(name unclear in the photo: check the paper)</span>' : "") +
+                (check.length ? '<p class="rx-check-note"><span class="icon icon-alert-circle" aria-hidden="true"></span>' +
+                    "<span><strong>Check on the paper:</strong> the " + esc(check.length > 1 ? check.slice(0, -1).join(", ") + " and " + check[check.length - 1] : check[0]) +
+                    " may be misread from the handwriting.</span></p>" : "") +
                 (m.composition ? '<p class="rx-comp">' + esc(m.composition) + "</p>" : "") +
                 (when.length ? '<p class="rx-when"><strong>How to take:</strong> ' + esc(when.join(", ")) +
-                    (m.dose_plain && m.dose ? ' <span class="rx-small">(written “' + esc(m.dose) + "”)</span>" : "") + "</p>" : "") +
+                    (written.length ? ' <span class="rx-small">(written “' + esc(written.join(", ")) + "”)</span>" : "") + "</p>" : "") +
                 (m.written_reason ? '<p class="rx-why"><strong>Written reason:</strong> ' + esc(m.written_reason) + "</p>" : "") +
                 (m.use ? '<p class="rx-use"><strong>Generally used for:</strong> ' + esc(m.use) +
                     (m.use_source === "ai" ? ' <span class="rx-small">(AI summary)</span>' : "") + "</p>" : "") + "</li>";
@@ -213,9 +248,15 @@
         if (data.offline_message) {
             html += '<p class="report-offline"><span class="icon icon-info" aria-hidden="true"></span>' + esc(data.offline_message) + "</p>";
         }
-        html += aiBlock(data.ai);
+        html += inShortBlock(data.ai) + impressionBlock(data.impression) + measurementsBlock(data.measurements) + aiBlock(data.ai);
         var topics = topicsBlock(data.topics);
-        html += '<div class="report-columns' + (topics ? "" : " single") + '">' + termsBlock(data.terms) + topics + "</div>";
+        var words = termsBlock(data.terms);
+        if (data.ai && data.terms && data.terms.length) {
+            // The AI already explained the report's words: keep the fixed word list one tap away.
+            words = '<details class="report-card report-more"><summary>More report words from Med Finder’s list (' +
+                data.terms.length + ")</summary>" + words.replace(/^<article class="report-card">/, "<div>").replace(/<\/article>$/, "</div>") + "</details>";
+        }
+        html += '<div class="report-columns' + (topics ? "" : " single") + '">' + words + topics + "</div>";
         if (data.conditions && data.conditions.length) {
             html += '<h3 class="report-sub">About the conditions in your report</h3><div class="cond-cards">' +
                 data.conditions.map(function (c) { return conditionCard(c, false); }).join("") + "</div>";

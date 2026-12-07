@@ -6,7 +6,7 @@ import os
 import unittest
 from unittest import mock
 
-from backend import ocr_service, report_explainer, scan_guide, scan_image
+from backend import ocr_service, prescription_reader, report_explainer, report_values, scan_guide, scan_image
 
 REPORT = ("MRI LUMBAR SPINE. Findings: L4-L5 diffuse disc bulge indenting the thecal sac with mild "
           "bilateral foraminal narrowing. No evidence of spinal stenosis. L5-S1 herniated disc. "
@@ -678,6 +678,69 @@ class AuditFixTests(unittest.TestCase):
             self.assertIn("-m backend.app", script, name)
             self.assertNotIn("python app.py", script, name)
             self.assertNotIn("pip install -q", script, name)
+
+
+class ReportValuesTest(unittest.TestCase):
+    """The report's own conclusion and values compared only with the range printed beside them."""
+
+    US = ("ULTRASOUND ABDOMEN\nLiver: Measures 16.4 cm (normal up to 15 cm). Increased echogenicity.\n"
+          "CBD: 4 mm (normal up to 6 mm).\nRight kidney: 10.2 x 4.6 cm (normal 9 - 12 cm).\n"
+          "A 5 mm calculus, 2 cm from the hilum.\nSpleen: 11.0 cm (normal 8 - 13 cm).\n"
+          "Haemoglobin 11.2 g/dL 13.0 - 17.0\nIMPRESSION:\nHepatomegaly with Grade I fatty liver.\n"
+          "- Right renal calculus.\nDr. A Kumar, Consultant Radiologist")
+
+    def test_impression_is_copied_and_stops_at_the_signature(self):
+        self.assertEqual(report_values.impression(self.US),
+                         ["Hepatomegaly with Grade I fatty liver.", "Right renal calculus."])
+        self.assertEqual(report_values.impression(REPORT + "\n"), [])  # inline "Impression:" mid-line is not a heading
+        self.assertEqual(report_values.impression("Impression: Normal study."), ["Normal study."])
+
+    def test_values_use_only_the_printed_range(self):
+        rows = {r["name"]: r for r in report_values.measurements(self.US)}
+        self.assertEqual(set(rows), {"Liver", "CBD", "Spleen", "Haemoglobin"})  # no sizes, no "2 cm from"
+        self.assertEqual(rows["Liver"]["tone"], "watch")
+        self.assertIn("Above", rows["Liver"]["status"])
+        self.assertEqual(rows["Liver"]["range"], "up to 15 cm")
+        self.assertEqual(rows["CBD"]["tone"], "ok")
+        self.assertIn("Below", rows["Haemoglobin"]["status"])
+        self.assertEqual(rows["Haemoglobin"]["range"], "13.0 to 17.0 g/dL")
+        for row in rows.values():
+            self.assertIn("printed on the report", row["status"])
+
+    def test_explain_returns_conclusion_and_values_without_ai(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", report_explainer.AI_FLAG: "0"}):
+            result = report_explainer.explain(self.US)
+        self.assertEqual(result["impression"][0], "Hepatomegaly with Grade I fatty liver.")
+        self.assertEqual(len(result["measurements"]), 4)
+
+
+class PrescriptionPlainWordsTest(unittest.TestCase):
+
+    def test_durations_and_shorthand_are_spelled_out(self):
+        self.assertEqual(prescription_reader.explain_duration("5d"), ("5 days", True))
+        self.assertEqual(prescription_reader.explain_duration("1/52"), ("1 week", True))
+        self.assertEqual(prescription_reader.explain_duration("2/12"), ("2 months", True))
+        self.assertEqual(prescription_reader.explain_duration("x 1 wk"), ("1 week", True))
+        self.assertEqual(prescription_reader.explain_duration("continue"), ("", True))
+        self.assertEqual(prescription_reader.explain_duration("3 doys"), ("", False))
+        self.assertEqual(prescription_reader.explain_duration("15"), ("", False))
+        self.assertEqual(prescription_reader.plain_words("BD"), "twice a day")
+        self.assertEqual(prescription_reader.plain_words("SOS"), "only when needed (SOS)")
+        self.assertEqual(prescription_reader.plain_words("After food"), "")
+
+    def test_unclear_handwriting_is_flagged_and_summarised(self):
+        answer = {"kind": "prescription", "medicines": [
+            {"name": "Pan 40", "dose": "1-0-0", "duration": "1/52"},
+            {"name": "Dolo 650", "dose": "1-1-1", "duration": "3 doys"},
+            {"name": "Montek LC", "dose": "0-0-1", "duration": "10 days", "unclear": ["name", "dose", "bogus"]}],
+            "vitals": [{"name": "BP", "value": "150/95"}, {"name": "Pulse", "value": "80"}]}
+        built = prescription_reader.build(scan_image.parse(json.dumps(answer)))
+        checks = [m["check"] for m in built["medicines"]]
+        self.assertEqual(checks, [[], ["number of days"], ["medicine name", "dose"]])
+        self.assertEqual(built["medicines"][0]["duration_plain"], "1 week")
+        self.assertEqual(built["summary"][0], "We read 3 medicines and 2 measurements on the page.")
+        self.assertIn("2 medicines have handwriting that may be misread", built["summary"][1])
+        self.assertEqual(built["summary"][2], "1 measurement is outside the usual adult range.")
 
 
 if __name__ == "__main__":
