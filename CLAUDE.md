@@ -164,6 +164,10 @@ launches it) — do not extend it.
 Optional tools (all safe to skip): `etl/backfill_compositions.py` (resumable, needs the 110 MB
 source CSV), `etl/import_jan_aushadhi.py --pdf … --edition 2025 --edition-date …`,
 `etl/repair_ingredient_prefixes.py [--apply]` (dry run by default).
+`etl/fill_injection_compositions.py [--apply]` (2026-12-08, dry run by default, needs the source
+CSV): fills the missing composition of ~5,840 gentamicin, amikacin, meropenem, piperacillin +
+tazobactam, vancomycin, clindamycin and cefoperazone (+ sulbactam/tazobactam) injections from the
+dataset's own listing text, so they get same-composition options. Re-run after any rebuild.
 
 Tests (unittest, offline, 83 focused tests):
 `test_search_suggestions`, `test_api_fallback_cache`, `test_prescription_ocr`,
@@ -197,7 +201,7 @@ Tests (unittest, offline, 83 focused tests):
    currently on-demand only (DrugSetu key was a 100-request trial and is exhausted).
 6b. **Ciprofloxacin is recorded as ofloxacin.** Every Ciplox/Cifran row reads "Ofloxacin"; only
    26 rows say ciprofloxacin; ~600 "Ofloxacin" tablets at 250/500/750/1000 mg are probably cipro.
-   From the source data. Alternatives *matching* measured 100% precision / 99.6% recall on 2026-11-27
+   The source CSV's listing text ("Product Name" column) does say "Ciprofloxacin" for e.g. Gercip 200mg Injection, so the error comes from the build, not the source. Alternatives *matching* measured 100% precision / 99.6% recall on 2026-11-27
    (`python -m eval.alternatives_eval`, plus `sample 40`), but that cannot see catalog errors like this.
 7. **Suggestions are prefix-only.** (Search itself measured 97.2% / 96.1% top-1 on the
    72-query and 51-query held-out sets on 2026-11-27: `python -m eval.search_eval all`.) `metformin` suggests nothing because seeds/queries match
