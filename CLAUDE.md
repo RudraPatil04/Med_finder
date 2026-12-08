@@ -77,6 +77,11 @@ changes over new features or refactors.
    lithium, …), injection/inhaler forms, and modified-release products. Such a reference
    returns status `restricted_class` with zero alternatives, zero options, zero reference
    prices.
+   Since 2026-12-08 (owner's decision, after professor review) injections and infusions are
+   no longer restricted on the medicine page (`restricted_reason(..., allow_injectable=True)`
+   in `get_substitutes`): they list same-composition options by listed pack price (no pack
+   sizes recorded), flagged `listed_price_lower`, never with a saving percentage, plus
+   `injectable_note`. Disease pages and search suggestions still skip injections.
 5. **Suggestions only where a comparison works.** `suggest_functional_medicines()` requires
    `composition_complete = 1`, a brand, no restriction, and at least one other product with the
    same ingredient set/strength/form/release carrying `price > 0` and a pack size.
@@ -159,6 +164,14 @@ launches it) — do not extend it.
 Optional tools (all safe to skip): `etl/backfill_compositions.py` (resumable, needs the 110 MB
 source CSV), `etl/import_jan_aushadhi.py --pdf … --edition 2025 --edition-date …`,
 `etl/repair_ingredient_prefixes.py [--apply]` (dry run by default).
+`etl/fill_injection_compositions.py [--apply]` (2026-12-08, dry run by default, needs the source
+CSV): fills the missing composition of ~5,840 gentamicin, amikacin, meropenem, piperacillin +
+tazobactam, vancomycin, clindamycin and cefoperazone (+ sulbactam/tazobactam) injections from the
+dataset's own listing text, so they get same-composition options. Re-run after any rebuild.
+`etl/fix_ciprofloxacin_injections.py [--apply]` (2026-12-08, dry run by default, needs the source
+CSV; run after `fill_injection_compositions`): relabels the 20 ciprofloxacin injections/infusions
+stored as ofloxacin (and fills cipLOX 0.2% / Alcipro IV as 200 mg per 100 ml bottle), only where
+the dataset listing says ciprofloxacin with the same amount. Tablets are not touched. Re-run after any rebuild.
 
 Tests (unittest, offline, 83 focused tests):
 `test_search_suggestions`, `test_api_fallback_cache`, `test_prescription_ocr`,
@@ -192,7 +205,10 @@ Tests (unittest, offline, 83 focused tests):
    currently on-demand only (DrugSetu key was a 100-request trial and is exhausted).
 6b. **Ciprofloxacin is recorded as ofloxacin.** Every Ciplox/Cifran row reads "Ofloxacin"; only
    26 rows say ciprofloxacin; ~600 "Ofloxacin" tablets at 250/500/750/1000 mg are probably cipro.
-   From the source data. Alternatives *matching* measured 100% precision / 99.6% recall on 2026-11-27
+   Cause: `repair_compositions()` in `etl/extract_fields.py` rebuilds the first ingredient from the
+   end of "<maker>Ciprofloxacin" and prefers the frequent name "ofloxacin". Injections are fixed by
+   `etl/fix_ciprofloxacin_injections.py`; ~230 single-ingredient tablets still read ofloxacin.
+   The source CSV's listing text ("Product Name" column) does say "Ciprofloxacin" for e.g. Gercip 200mg Injection, so the error comes from the build, not the source. Alternatives *matching* measured 100% precision / 99.6% recall on 2026-11-27
    (`python -m eval.alternatives_eval`, plus `sample 40`), but that cannot see catalog errors like this.
 7. **Suggestions are prefix-only.** (Search itself measured 97.2% / 96.1% top-1 on the
    72-query and 51-query held-out sets on 2026-11-27: `python -m eval.search_eval all`.) `metformin` suggests nothing because seeds/queries match

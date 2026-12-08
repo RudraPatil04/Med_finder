@@ -14,17 +14,20 @@ no diagnoses. Each condition lists:
 
 import re
 
+from backend.care_notes import SEVERE_FEVER_NOTE
+
 SEE_DOCTOR = "No over-the-counter medicine is suggested for this condition. Please see a doctor."
 
 
 def _c(id, name, category, severity, emergency, symptoms, causes, lifestyle, diet,
-       keywords=(), relief=(), medicine_note=None):
+       keywords=(), relief=(), medicine_note=None, care_note=None):
     return {
         "id": id, "name": name, "category": category, "severity": severity,
         "emergency": emergency, "symptoms": list(symptoms), "causes": list(causes),
         "lifestyle": list(lifestyle), "diet": list(diet), "keywords": list(keywords),
         "relief": list(relief),
         "medicine_note": medicine_note or (None if relief else SEE_DOCTOR),
+        "care_note": care_note,
     }
 
 
@@ -52,7 +55,8 @@ DISEASES_DB = [
        ["Rest at home until the fever settles", "Yearly flu vaccination", "Wear a mask and wash hands to protect others"],
        ["Plenty of fluids", "Light, easily digestible meals", "Warm soups and broths"],
        keywords=["flu", "influenza", "seasonal flu", "body ache"],
-       relief=["paracetamol", "ors"]),
+       relief=["paracetamol", "ors"],
+       care_note=SEVERE_FEVER_NOTE),
     _c("viral_fever", "Viral Fever", "Infectious Disease", "Acute",
        "Seek urgent care for fever above 103°F (39.4°C), fever lasting more than 3 days, a stiff neck, "
        "rash, confusion, breathing difficulty, or fits.",
@@ -63,7 +67,8 @@ DISEASES_DB = [
         "Get a blood test if a doctor advises it (dengue and malaria can look similar)"],
        ["Plenty of fluids, ORS or coconut water", "Light meals such as khichdi or porridge", "Fruits"],
        keywords=["fever", "viral fever", "temperature", "bukhar", "high temperature"],
-       relief=["paracetamol", "ors"]),
+       relief=["paracetamol", "ors"],
+       care_note=SEVERE_FEVER_NOTE),
     _c("cough", "Cough", "Respiratory", "Acute or long-lasting",
        "Seek urgent care if you cough up blood, have breathing difficulty or chest pain. See a doctor for a "
        "cough lasting more than 2 to 3 weeks, or with weight loss or night sweats.",
@@ -93,7 +98,8 @@ DISEASES_DB = [
        ["See a doctor for a blood test", "Rest", "Prevent mosquito bites: nets, repellents, full sleeves",
         "Empty standing water around the home"],
        ["Plenty of fluids, ORS, coconut water", "Light meals"],
-       keywords=["dengue", "dengue fever", "platelets"]),
+       keywords=["dengue", "dengue fever", "platelets"],
+       care_note=SEVERE_FEVER_NOTE),
     _c("malaria", "Malaria", "Infectious Disease", "Acute, can become serious",
        "Seek urgent care for confusion, fits, breathing difficulty, yellow eyes, dark urine or inability to keep fluids down.",
        ["Fever with chills and shivering, often in cycles", "Sweating", "Headache", "Body ache", "Nausea and vomiting"],
@@ -101,7 +107,8 @@ DISEASES_DB = [
        ["See a doctor for a blood test; malaria needs prescribed treatment",
         "Use mosquito nets and repellents", "Remove standing water"],
        ["Plenty of fluids", "Light, nourishing meals"],
-       keywords=["malaria", "chills fever"]),
+       keywords=["malaria", "chills fever"],
+       care_note=SEVERE_FEVER_NOTE),
     _c("typhoid", "Typhoid", "Infectious Disease", "Acute, can become serious",
        "Seek urgent care for severe stomach pain, vomiting, blood in stool, or confusion.",
        ["Fever that rises day by day", "Weakness and tiredness", "Stomach pain",
@@ -110,7 +117,8 @@ DISEASES_DB = [
        ["See a doctor for tests; typhoid needs prescribed treatment",
         "Drink safe, boiled or filtered water", "Wash hands before eating", "Typhoid vaccination"],
        ["Soft, well-cooked food", "Plenty of safe fluids", "Avoid street food and raw salads"],
-       keywords=["typhoid", "enteric fever"]),
+       keywords=["typhoid", "enteric fever"],
+       care_note=SEVERE_FEVER_NOTE),
     _c("uti", "Urinary Tract Infection (UTI)", "Urology", "Acute",
        "Seek urgent care for fever with back or side pain, vomiting, or blood in the urine, or if you are pregnant.",
        ["Burning when passing urine", "Passing urine often and urgently", "Cloudy or strong-smelling urine",

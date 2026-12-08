@@ -528,7 +528,9 @@
             '<div><p class="eyebrow">' + eyebrow + '</p>' +
             '<h2>' + (priceKnown ? 'Cheaper options for ' : 'Same-composition catalog options for ') +
             escapeHtml(medicine.medicine_name || medicine.name || 'this medicine') + '</h2>' +
-            '<p>' + blurb + '</p></div>' +
+            '<p>' + blurb + '</p>' +
+            (data.injectable_note ? '<p class="injectable-note">' + escapeHtml(data.injectable_note) + '</p>' : '') +
+            '</div>' +
             '<span class="count-badge">' + items.length + '</span>' +
             '</div>' +
             (items.length > 1 ? sortToggle() : '') +
@@ -593,25 +595,36 @@
             '</div>';
     }
 
+    // Visible dosage form + strength on each option card ("Injection · 200mg"),
+    // so it is clear the list compares the same form as the medicine.
+    function formChip(item) {
+        const text = [item.dosage_form, item.strength].filter(Boolean).join(' · ');
+        return text ? '<span class="form-chip">' + escapeHtml(text) + '</span>' : '';
+    }
+
     function renderCheaperItems(items, priceKnown, mode) {
         const badges = alternativeBadges(items, priceKnown);
         return sortAlternatives(items, mode).map(function (item) {
             const unitLabel = item.price_per_unit_value
                 ? 'Rs. ' + formatUnitPrice(item.price_per_unit_value) + ' per unit'
-                : (item.savings_basis === 'per pack' ? 'Same pack size' : '');
+                : (item.savings_basis === 'per pack' ? 'Same pack size'
+                    : (item.price_basis ? 'Price per listed pack' : ''));
             const labels = badges[String(item.id)] || [];
             const verified = priceKnown && item.savings_reliable;
             const pill = verified
                 ? '<small class="savings-badge ' + savingsClass(item.savings_percent) + '">Save ' + Number(item.savings_percent).toFixed(0) + '%</small>'
                 : Number(item.estimated_savings_percent || 0) > 0
                     ? '<small class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</small>'
-                    : '';
+                    : item.listed_price_lower
+                        ? '<small class="savings-badge estimated">Lower listed price</small>'
+                        : '';
             const checked = verified ? formatDateValue(item.price_checked_at) : '';
             const source = verified ? (checked ? 'Checked ' + checked : 'Recently checked price') : 'Catalog price (unverified)';
             return '<a class="cheaper-item" href="/medicine/' + encodeURIComponent(item.id) + '">' +
                 '<div class="cheaper-copy"><strong>' + escapeHtml(item.medicine_name) + '</strong>' +
+                formChip(item) +
                 '<small>' + escapeHtml(item.brand_name || item.manufacturer || 'Same composition') +
-                ' · ' + escapeHtml(item.pack_size || 'Pack unknown') + '</small>' +
+                ' · ' + escapeHtml(item.pack_size || (item.price_basis ? 'Pack size not recorded' : 'Pack unknown')) + '</small>' +
                 '</div>' +
                 cheaperPriceBlock(item.price, pill, source, unitLabel) +
                 (labels.length ? '<span class="pick-badges">' + labels.map(function (label) {
@@ -718,10 +731,14 @@
             const best = sortAlternatives(options, "unit")[0];
             const estimate = Number(best.estimated_savings_percent || 0);
             let text = count(data.same_composition_option_count, options.length, "same-composition option") +
-                " at catalog prices. Lowest per unit is " + best.medicine_name + " at " + summaryPrice(best);
+                " at catalog prices. " + (Number(best.price_per_unit_value || 0) > 0 ? "Lowest per unit" : "Lowest listed price") +
+                " is " + best.medicine_name + " at " + summaryPrice(best);
             if (estimate > 0) {
                 text += ", an estimated " + estimate.toFixed(0) + "% less per unit than this medicine's catalog price" +
                     " (estimated saving vs catalog price; prices not verified as current).";
+            } else if (data.injectable) {
+                text += ". Pack sizes are not recorded for most injections, so no saving percentage is estimated." +
+                    " Injections are given by a doctor or nurse, and the product used is the prescriber's decision.";
             } else if (!data.reference_price_available) {
                 text += ". This medicine has no recorded price, so no saving is estimated.";
             } else {
@@ -1414,6 +1431,7 @@
                     ? '<p class="subline also-called">Also called: ' + escapeHtml(d.also_called.join(", ")) + '</p>' : '') +
                 sourceLine(d) +
                 '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>When to get urgent help</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
+                careNote(d.care_note) +
                 (d.emergency_contacts ? '' : hospitalButton(d.hospital_map, noOtc)) +
                 '</article>' +
                 (sections.length ? topicSections(sections) :
@@ -1666,6 +1684,7 @@
             '<section class="detail-more">' +
             '<div class="detail-info-grid">' +
             usesCard(item.ingredient_uses, item.ingredient_uses_note) +
+            careNote(item.care_note) +
             infoCard("Side Effects", "shield", ["Check the product label", "Report unusual reactions"]) +
             infoCard("Warnings", "heart", [m.rx ? "Prescription required" : "Follow label directions", "Consult a doctor before starting"]) +
             '</div>' +
@@ -1707,6 +1726,13 @@
 
     // Plain-language uses of each recorded ingredient, from a fixed local list.
     // No reliable text for any ingredient: no box at all, rather than filler.
+    // Fixed information text from the server (severe fever: a doctor may give IV fluids).
+    function careNote(text) {
+        if (!text) return '';
+        return '<div class="alert-box care-note" role="note"><span class="icon icon-stethoscope"></span><div>' +
+            '<strong>Severe fever: a doctor decides the treatment</strong><p>' + escapeHtml(text) + '</p></div></div>';
+    }
+
     function usesCard(uses, note) {
         const known = (uses || []).filter(function (u) { return u && u.use; });
         if (!known.length) return '';
@@ -2305,6 +2331,7 @@
             return '<section class="comparison-section same-composition-section">' +
                 '<h3>Same-composition catalog options <span class="count-badge">' + sameOptions.length + '</span></h3>' +
                 '<p class="disclaimer">' + noClaimNote + ' Same ingredients, strength and form. Ask your doctor or pharmacist before switching.</p>' +
+                (data && data.injectable_note ? '<p class="disclaimer injectable-note">' + escapeHtml(data.injectable_note) + '</p>' : '') +
                 '<div class="substitutes-list">' + sameOptions.map(function (item, idx) {
                     const unit = item.price_per_unit_value
                         ? 'Rs. ' + formatUnitPrice(item.price_per_unit_value) + ' per unit'
@@ -2317,12 +2344,14 @@
                         '<div class="comparison-price"><span class="price-large">Rs. ' + formatPrice(item.price) + '</span>' +
                         (Number(item.estimated_savings_percent || 0) > 0
                             ? '<span class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</span>'
-                            : '') +
+                            : item.listed_price_lower
+                                ? '<span class="savings-badge estimated">Lower listed price</span>'
+                                : '') +
                         '<span class="comparison-source">Catalog price (unverified)</span></div></div>' +
                         '<div class="comparison-details">' +
                         '<span class="badge">' + escapeHtml(item.dosage_form || 'Form') + '</span>' +
                         '<span class="badge">' + escapeHtml(item.strength || 'Strength') + '</span>' +
-                        '<span class="badge">' + escapeHtml(item.pack_size || 'Pack unknown') + '</span>' +
+                        '<span class="badge">' + escapeHtml(item.pack_size || (item.price_basis ? 'Pack size not recorded' : 'Pack unknown')) + '</span>' +
                         (unit ? '<span class="badge secondary">' + escapeHtml(unit) + '</span>' : '') +
                         '<span class="comparison-source">' + priceProvenance(normalizeMedicine(item)) + '</span>' +
                         '</div>' +
