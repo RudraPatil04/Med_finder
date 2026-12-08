@@ -52,8 +52,9 @@ GEMINI_DEFAULT_MODELS = ("gemini-flash-latest", "gemini-3.5-flash", "gemini-flas
 GEMINI_RETRY_NEXT_MODEL = {404, 429, 500, 503}
 GEMINI_TIMEOUT_SECONDS = 45
 # Extra free AI Studio keys (each from its own Google Cloud project) can be set as
-# GEMINI_API_KEY_2 ... GEMINI_API_KEY_9. When a key's free quota runs out (429 on
-# every model) it rests for GEMINI_KEY_COOLDOWN_SECONDS and the next key is used.
+# GEMINI_API_KEY_2 ... GEMINI_API_KEY_9 (each may also hold a comma-separated list).
+# When a key's free quota runs out (429 on every model) it rests for
+# GEMINI_KEY_COOLDOWN_SECONDS and the next key is used.
 # Keys are only ever named by their variable, never printed.
 GEMINI_KEY_VARIABLES = ("GEMINI_API_KEY",) + tuple(f"GEMINI_API_KEY_{n}" for n in range(2, 10))
 GEMINI_KEY_COOLDOWN_SECONDS = 3600
@@ -379,9 +380,13 @@ def _gemini_keys():
     """(variable name, key) for every Gemini key set, rested keys last."""
     keys = []
     for name in GEMINI_KEY_VARIABLES:
-        value = os.environ.get(name, "").strip()
-        if value and value not in (key for _name, key in keys):
-            keys.append((name, value))
+        # A variable may hold one key or a comma-separated list; list entries after
+        # the first are named "<variable>#2", "#3", ... (the key itself never is).
+        values = [part.strip() for part in os.environ.get(name, "").split(",")]
+        for position, value in enumerate(v for v in values if v):
+            label = name if position == 0 else f"{name}#{position + 1}"
+            if value not in (key for _name, key in keys):
+                keys.append((label, value))
     now = time.monotonic()
     return sorted(keys, key=lambda item: _gemini_rest_until.get(item[0], 0) > now)
 

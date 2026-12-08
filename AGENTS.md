@@ -1353,3 +1353,16 @@ Prices: `etl/clear_placeholder_prices.py --apply` set 61 source-dataset prices o
   variants) to one conservative plain-language line from their standard labelled indications.
   No entry for any ingredient: the Uses box is hidden. The filler "Uses"/"Benefits" boxes are gone.
 - Tests: `test_detail_page.py` (14).
+
+## 2026-12-07 — Second Gemini key: comma lists, tests for every caller
+
+- Key rotation already existed (`ocr_service._gemini_keys`, used by the prescription scanner,
+  `report_explainer._post` for the X-ray/MRI/report boxes, and `ai_assistant._gemini_post`).
+  On 429 for every model a key rests for an hour and the same request moves to the next key.
+- New: any `GEMINI_API_KEY*` variable may hold a comma-separated list (entries after the first
+  are logged as `GEMINI_API_KEY_2#2`, …; the key itself is never printed). `/scanner` now
+  counts any configured key, not only `GEMINI_API_KEY`.
+- `test_gemini_key_fallback.py` (12 tests, mocked): list parsing, single key unchanged, each
+  caller moving to the second key, rested key tried last, all keys used up still degrading.
+- Each key must come from its own Google Cloud project (quota is per project).
+- Measured unchanged: search 97.2% / 96.1% top-1; alternatives 100% precision / 99.6% recall.
