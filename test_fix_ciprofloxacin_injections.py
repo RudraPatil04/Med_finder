@@ -1,6 +1,7 @@
 """Offline tests for etl/fix_ciprofloxacin_injections.py."""
 
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -154,7 +155,7 @@ class DatabaseTests(unittest.TestCase):
         fix.main(["--db", str(self.db_path), "--csv", str(self.csv_path), "--apply"])
         backups = list(self.db_path.parent.glob("medfinder.before-cipro-fix-*.db"))
         self.assertEqual(len(backups), 1)
-        with sqlite3.connect(backups[0]) as old:
+        with closing(sqlite3.connect(backups[0])) as old:
             self.assertEqual(old.execute(
                 "SELECT count(*) FROM medicine_ingredients WHERE ingredient_name_norm = 'ciprofloxacin'"
             ).fetchone()[0], 0)

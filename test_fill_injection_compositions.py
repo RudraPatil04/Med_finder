@@ -1,6 +1,7 @@
 """Offline tests for etl/fill_injection_compositions.py."""
 
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -167,7 +168,7 @@ class DatabaseTests(unittest.TestCase):
         fill.main(["--db", str(self.db_path), "--csv", str(self.csv_path), "--apply", "--sample", "0"])
         backups = list(self.db_path.parent.glob("medfinder.before-injection-fill-*.db"))
         self.assertEqual(len(backups), 1)
-        with sqlite3.connect(backups[0]) as old:
+        with closing(sqlite3.connect(backups[0])) as old:
             self.assertEqual(old.execute("SELECT count(*) FROM medicine_ingredients").fetchone()[0], 0)
         self.connection = sqlite3.connect(self.db_path)
         self.assertEqual(self.connection.execute(
