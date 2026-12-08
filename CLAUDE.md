@@ -77,6 +77,11 @@ changes over new features or refactors.
    lithium, …), injection/inhaler forms, and modified-release products. Such a reference
    returns status `restricted_class` with zero alternatives, zero options, zero reference
    prices.
+   Since 2026-12-08 (owner's decision, after professor review) injections and infusions are
+   no longer restricted on the medicine page (`restricted_reason(..., allow_injectable=True)`
+   in `get_substitutes`): they list same-composition options by listed pack price (no pack
+   sizes recorded), flagged `listed_price_lower`, never with a saving percentage, plus
+   `injectable_note`. Disease pages and search suggestions still skip injections.
 5. **Suggestions only where a comparison works.** `suggest_functional_medicines()` requires
    `composition_complete = 1`, a brand, no restriction, and at least one other product with the
    same ingredient set/strength/form/release carrying `price > 0` and a pack size.
