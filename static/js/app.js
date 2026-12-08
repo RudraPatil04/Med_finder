@@ -595,6 +595,13 @@
             '</div>';
     }
 
+    // Visible dosage form + strength on each option card ("Injection · 200mg"),
+    // so it is clear the list compares the same form as the medicine.
+    function formChip(item) {
+        const text = [item.dosage_form, item.strength].filter(Boolean).join(' · ');
+        return text ? '<span class="form-chip">' + escapeHtml(text) + '</span>' : '';
+    }
+
     function renderCheaperItems(items, priceKnown, mode) {
         const badges = alternativeBadges(items, priceKnown);
         return sortAlternatives(items, mode).map(function (item) {
@@ -615,6 +622,7 @@
             const source = verified ? (checked ? 'Checked ' + checked : 'Recently checked price') : 'Catalog price (unverified)';
             return '<a class="cheaper-item" href="/medicine/' + encodeURIComponent(item.id) + '">' +
                 '<div class="cheaper-copy"><strong>' + escapeHtml(item.medicine_name) + '</strong>' +
+                formChip(item) +
                 '<small>' + escapeHtml(item.brand_name || item.manufacturer || 'Same composition') +
                 ' · ' + escapeHtml(item.pack_size || (item.price_basis ? 'Pack size not recorded' : 'Pack unknown')) + '</small>' +
                 '</div>' +

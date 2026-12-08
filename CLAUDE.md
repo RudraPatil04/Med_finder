@@ -168,6 +168,10 @@ source CSV), `etl/import_jan_aushadhi.py --pdf … --edition 2025 --edition-date
 CSV): fills the missing composition of ~5,840 gentamicin, amikacin, meropenem, piperacillin +
 tazobactam, vancomycin, clindamycin and cefoperazone (+ sulbactam/tazobactam) injections from the
 dataset's own listing text, so they get same-composition options. Re-run after any rebuild.
+`etl/fix_ciprofloxacin_injections.py [--apply]` (2026-12-08, dry run by default, needs the source
+CSV; run after `fill_injection_compositions`): relabels the 20 ciprofloxacin injections/infusions
+stored as ofloxacin (and fills cipLOX 0.2% / Alcipro IV as 200 mg per 100 ml bottle), only where
+the dataset listing says ciprofloxacin with the same amount. Tablets are not touched. Re-run after any rebuild.
 
 Tests (unittest, offline, 83 focused tests):
 `test_search_suggestions`, `test_api_fallback_cache`, `test_prescription_ocr`,
@@ -201,6 +205,9 @@ Tests (unittest, offline, 83 focused tests):
    currently on-demand only (DrugSetu key was a 100-request trial and is exhausted).
 6b. **Ciprofloxacin is recorded as ofloxacin.** Every Ciplox/Cifran row reads "Ofloxacin"; only
    26 rows say ciprofloxacin; ~600 "Ofloxacin" tablets at 250/500/750/1000 mg are probably cipro.
+   Cause: `repair_compositions()` in `etl/extract_fields.py` rebuilds the first ingredient from the
+   end of "<maker>Ciprofloxacin" and prefers the frequent name "ofloxacin". Injections are fixed by
+   `etl/fix_ciprofloxacin_injections.py`; ~230 single-ingredient tablets still read ofloxacin.
    The source CSV's listing text ("Product Name" column) does say "Ciprofloxacin" for e.g. Gercip 200mg Injection, so the error comes from the build, not the source. Alternatives *matching* measured 100% precision / 99.6% recall on 2026-11-27
    (`python -m eval.alternatives_eval`, plus `sample 40`), but that cannot see catalog errors like this.
 7. **Suggestions are prefix-only.** (Search itself measured 97.2% / 96.1% top-1 on the
