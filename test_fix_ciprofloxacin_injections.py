@@ -127,6 +127,19 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(planned[self.ids["ciplox_iv"]]["kind"], "fill")
         self.assertEqual(planned[self.ids["ciplox_iv"]]["new_strength"], "200mg")
 
+    def test_tablets_are_corrected_only_with_the_flag(self):
+        source = fix.load_source_listings(self.csv_path, include_tablets=True)
+        plan, _, _ = fix.plan_fix(self.connection, source, include_tablets=True)
+        planned = {item["medicine_id"]: item for item in plan}
+        self.assertIn(self.ids["tablet"], planned)
+        self.assertEqual(planned[self.ids["tablet"]]["composition"], "Ciprofloxacin (500mg)")
+        # The injection rules are unchanged by the flag.
+        self.assertNotIn(self.ids["oflochem"], planned)
+        self.assertNotIn(self.ids["cefobang"], planned)
+        fix.ensure_composition_source_column(self.connection)
+        fix.apply_fix(self.connection, plan)
+        self.assertEqual([tuple(r) for r in self._ingredient("tablet")], [("ciprofloxacin", "500mg")])
+
     def test_apply_relabels_and_fills_and_is_idempotent(self):
         plan, _, _ = self._plan()
         fix.ensure_composition_source_column(self.connection)

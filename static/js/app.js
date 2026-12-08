@@ -599,7 +599,15 @@
     // so it is clear the list compares the same form as the medicine.
     function formChip(item) {
         const text = [item.dosage_form, item.strength].filter(Boolean).join(' · ');
-        return text ? '<span class="form-chip">' + escapeHtml(text) + '</span>' : '';
+        const listed = listingLabel(item);
+        return (text ? '<span class="form-chip">' + escapeHtml(text) + '</span>' : '') +
+            (listed ? '<small class="listing-label">' + escapeHtml(listed) + '</small>' : '');
+    }
+
+    function outlierNote(item) {
+        return item.price_outlier_low
+            ? '<small class="price-outlier-note">' + escapeHtml(item.price_note || 'Unusually low catalog price: may be old or wrong. Check at the pharmacy.') + '</small>'
+            : '';
     }
 
     function renderCheaperItems(items, priceKnown, mode) {
@@ -625,6 +633,7 @@
                 formChip(item) +
                 '<small>' + escapeHtml(item.brand_name || item.manufacturer || 'Same composition') +
                 ' · ' + escapeHtml(item.pack_size || (item.price_basis ? 'Pack size not recorded' : 'Pack unknown')) + '</small>' +
+                outlierNote(item) +
                 '</div>' +
                 cheaperPriceBlock(item.price, pill, source, unitLabel) +
                 (labels.length ? '<span class="pick-badges">' + labels.map(function (label) {
@@ -660,8 +669,15 @@
         return Number(item.price_per_unit_value || 0) || Number(item.price || 0);
     }
 
+    // An implausibly low catalog price (flagged by the server) is listed after the others.
+    function outlierRank(item) {
+        return item && item.price_outlier_low ? 1 : 0;
+    }
+
     function sortAlternatives(items, mode) {
         return (items || []).slice().sort(function (a, b) {
+            const flagged = outlierRank(a) - outlierRank(b);
+            if (flagged) return flagged;
             if (mode === "pack") return Number(a.price || 0) - Number(b.price || 0) || unitPriceOf(a) - unitPriceOf(b);
             return unitPriceOf(a) - unitPriceOf(b) || Number(a.price || 0) - Number(b.price || 0);
         });
@@ -670,7 +686,7 @@
     // Labels that are true of the listed options only: the lowest pack price, the
     // lowest price per unit, and a saving backed by two prices checked within 30 days.
     function alternativeBadges(items, priceKnown) {
-        const list = items || [];
+        const list = (items || []).filter(function (item) { return !item.price_outlier_low; });
         const badges = {};
         function add(item, label) {
             const key = String(item.id);
@@ -688,6 +704,19 @@
             });
         }
         return badges;
+    }
+
+    // "Listed as: Injection (pack price)": an injection or infusion is priced per
+    // listed pack (vial, ampoule or bottle), not per dose.
+    function isInjectableForm(form) {
+        return /\b(injection|infusion)s?\b/i.test(String(form || ""));
+    }
+
+    function listingLabel(item) {
+        const form = String((item && (item.dosage_form || item.form)) || "").trim();
+        if (!isInjectableForm(form)) return "";
+        const name = /infusion/i.test(form) ? "Infusion" : "Injection";
+        return "Listed as: " + name + " (pack price, not per dose)";
     }
 
     function alternativesSummary(data) {
@@ -728,7 +757,8 @@
             };
         }
         if (options.length) {
-            const best = sortAlternatives(options, "unit")[0];
+            const plausible = options.filter(function (item) { return !item.price_outlier_low; });
+            const best = sortAlternatives(plausible.length ? plausible : options, "unit")[0];
             const estimate = Number(best.estimated_savings_percent || 0);
             let text = count(data.same_composition_option_count, options.length, "same-composition option") +
                 " at catalog prices. " + (Number(best.price_per_unit_value || 0) > 0 ? "Lowest per unit" : "Lowest listed price") +
@@ -1666,7 +1696,8 @@
         const m = normalizeMedicine(item);
         return '<section class="panel glass detail-visual">' +
             medicineVisual(m, "medicine-art", m.rx ? '<span class="rx-badge">Prescription</span>' : '') +
-            '<div class="detail-price-panel"><div class="price' + (m.price ? '' : ' price-missing') + '">' + priceLabel(m) + '</div><div class="mrp">' + priceProvenance(m) + '</div></div>' +
+            '<div class="detail-price-panel"><div class="price' + (m.price ? '' : ' price-missing') + '">' + priceLabel(m) + '</div><div class="mrp">' + priceProvenance(m) + '</div>' +
+            (listingLabel(m) ? '<div class="listing-label">' + escapeHtml(listingLabel(m)) + '</div>' : '') + '</div>' +
             buyActions(item.buy_links, m) +
             '</section>' +
             '<section class="detail-main"><article class="panel surface-only detail-copy">' +
@@ -2348,6 +2379,8 @@
                                 ? '<span class="savings-badge estimated">Lower listed price</span>'
                                 : '') +
                         '<span class="comparison-source">Catalog price (unverified)</span></div></div>' +
+                        (listingLabel(item) ? '<p class="listing-label">' + escapeHtml(listingLabel(item)) + '</p>' : '') +
+                        outlierNote(item) +
                         '<div class="comparison-details">' +
                         '<span class="badge">' + escapeHtml(item.dosage_form || 'Form') + '</span>' +
                         '<span class="badge">' + escapeHtml(item.strength || 'Strength') + '</span>' +

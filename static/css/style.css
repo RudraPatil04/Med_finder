@@ -3388,3 +3388,24 @@ button,
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
 }
+
+/* "Listed as: Injection (pack price, not per dose)" and the low-price warning
+   on alternative cards and the medicine page. */
+.listing-label {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+.cheaper-copy small.listing-label {
+    color: var(--primary);
+}
+
+.price-outlier-note,
+.cheaper-copy small.price-outlier-note {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #92400e;
+}
