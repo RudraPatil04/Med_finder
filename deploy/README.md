@@ -19,6 +19,7 @@ Hugging Face is used only to store the database privately.)
    plus a **Read** token from https://huggingface.co/settings/tokens.
 2. Render: sign in with GitHub at https://dashboard.render.com, "New", "Web Service",
    pick `RudraPatil04/Med_finder`, branch with this Dockerfile, language **Docker**,
+   region **Oregon** (not Singapore: Gemini rejects that location),
    instance **Starter** ($7/month, always on) or **Free** (sleeps after 15 min).
 3. Environment variables on the service:
    - `HF_TOKEN` = the read token (secret)
@@ -33,10 +34,17 @@ Measured in this container with the real database (2026-12-01): 274 MB memory of
 At 0.5 CPU (Starter) searches took ~0.6 s; at 0.1 CPU (Free) the first search took 74 s
 and later ones 2 to 4 s.
 
-## Live copy (set up 2026-12-01)
+## Live copy (moved to Oregon 2026-12-08)
 
-- URL: https://medfinder-6yjv.onrender.com (Render Free, Singapore, branch
-  `claude/project-thread-wk24ga`). Database from private dataset `RudraPatil/medfinder-db`.
+- URL: https://medfinder-us.onrender.com (service `medfinder-us`, Render Free, **Oregon (US West)**,
+  branch `claude/project-thread-wk24ga`). Database from private dataset `RudraPatil/medfinder-db`.
+  Verified 2026-12-08: the scan report explainer gets a Gemini answer, search works.
+- Pick a US or EU region. From Singapore, Google refused every Gemini call with
+  "400 User location is not supported for the API use", so AI scans failed. Render cannot move a
+  service between regions; a new service is needed. The old Singapore copy
+  (https://medfinder-6yjv.onrender.com) is kept as a spare without working AI; delete it in
+  Render (Settings, Delete Web Service) when it is no longer wanted.
+- Two free services share the workspace's 750 free hours a month; only the pinged one stays awake.
 - Keep-awake: `.github/workflows/keep-awake.yml` pings `/health` and one search every
   10 minutes once it is on the default branch (main). One always-on free service uses about 744 of Render's
   750 free hours a month. GitHub can delay scheduled runs, so still open the site

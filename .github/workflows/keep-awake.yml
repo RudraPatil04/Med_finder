@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      URL: ${{ vars.MEDFINDER_PUBLIC_URL || 'https://medfinder-6yjv.onrender.com' }}
+      URL: ${{ vars.MEDFINDER_PUBLIC_URL || 'https://medfinder-us.onrender.com' }}
     steps:
       - name: Ping health and one search
         run: |
