@@ -3,7 +3,7 @@
 > **New here? Read [GUIDE.md](GUIDE.md).** It covers everything from A to Z: setup on
 > Windows/Mac/Linux (Python **3.12**), how to get the database (not in git), API keys,
 > every page, how search and alternatives work, tests and evals, and how the public copy
-> at https://medfinder-6yjv.onrender.com was deployed.
+> at https://medfinder-us.onrender.com was deployed.
 >
 > Quick start: `git clone https://github.com/RudraPatil04/Med_finder.git`, create a
 > Python 3.12 venv, `pip install -r requirements.txt`, put `medfinder.db` in `database/`,

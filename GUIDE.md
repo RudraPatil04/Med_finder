@@ -42,7 +42,7 @@ swapped, and it does not sell anything. Every page tells the user to confirm wit
 or pharmacist.
 
 It is a Flask (Python) web server that reads a SQLite database file. Locally it runs at
-http://127.0.0.1:5000. A public copy runs at https://medfinder-6yjv.onrender.com.
+http://127.0.0.1:5000. A public copy runs at https://medfinder-us.onrender.com.
 
 The rules the code must never break (composition decides matching, no saving without two
 current prices, restricted medicines get no alternatives, no invented content, secrets only
@@ -232,7 +232,7 @@ huggingface.co.)**
 
 ### Option C: just use the public website
 
-If you only want to see the app, use https://medfinder-6yjv.onrender.com. It is on a free
+If you only want to see the app, use https://medfinder-us.onrender.com. It is on a free
 plan, so the first visit after a quiet period can take 1 to 2 minutes (see section 10).
 
 ### Option D: rebuild from the raw dataset (not recommended)
@@ -503,8 +503,11 @@ at `deploy/README.md`. The steps that were taken:
    One worker keeps all SQLite writes in one process. `wsgi.py` is the production entry point.
 4. **Render.** Signed in with GitHub at https://dashboard.render.com → New → Web Service →
    `RudraPatil04/Med_finder`, branch `claude/project-thread-wk24ga`, language Docker,
-   region Singapore, plan **Free**. Environment variables from section 5.4. Health check
-   path `/health`. Live at **https://medfinder-6yjv.onrender.com**.
+   region **Oregon (US West)**, plan **Free**. Environment variables from section 5.4. Health check
+   path `/health`. Live at **https://medfinder-us.onrender.com** (service `medfinder-us`).
+   Do not use Singapore: Google answers every Gemini call from there with "400 User location
+   is not supported", so the AI scan features fail. The first copy,
+   https://medfinder-6yjv.onrender.com (Singapore), has that problem and is kept only as a spare.
 5. **Updates.** Code: push to the branch, then "Manual Deploy" in Render. Data: upload a new
    `medfinder.db` to the dataset, then "Restart service".
 6. **Keep-awake.** `.github/workflows/keep-awake.yml` requests `/health` and one search
@@ -529,7 +532,7 @@ at `deploy/README.md`. The steps that were taken:
 1. 30 minutes before: on the laptop, open a **new** terminal, start the app, search one
    medicine (PharmEasy has blocked the laptop before; if prices are slow, start with
    `set MEDFINDER_LIVE_PRICES=0`).
-2. 15 minutes before: open https://medfinder-6yjv.onrender.com and search once to wake it.
+2. 15 minutes before: open https://medfinder-us.onrender.com and search once to wake it.
 3. If the public site fails: Render dashboard → the service → "Logs" shows why; "Manual
    Deploy" or "Restart service" fixes most stuck states (2 to 5 minutes).
 4. If all else fails, use the laptop copy at http://127.0.0.1:5000.
