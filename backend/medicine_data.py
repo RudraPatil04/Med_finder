@@ -275,18 +275,30 @@ def is_modified_release(*values):
     return False
 
 
-def restricted_reason(medicine, ingredient_names=()):
+def is_injectable(medicine):
+    """True for injections and infusions (given by a doctor or nurse)."""
+    return normalize_dosage_form(medicine.get("dosage_form")) == "injection"
+
+
+def restricted_reason(medicine, ingredient_names=(), allow_injectable=False):
     """Describe why a product must not be offered as a cheaper interchangeable option.
 
     Returns a clause that reads after "because", or None when the product is safe
     to compare, so callers can simply test truthiness.
+
+    allow_injectable=True lets the medicine page list same-composition injections
+    and infusions (owner's decision 2026-12-08). Callers that suggest medicines for
+    self-care (disease pages, search suggestions) keep the default and skip them.
     """
     if is_modified_release(medicine.get("release_type"), medicine.get("medicine_name"),
                            medicine.get("brand_name")):
         return "it is a modified-release formulation"
-    if (normalize_dosage_form(medicine.get("dosage_form")) in SUPERVISED_DOSAGE_FORMS
-            or _INHALED_FORM.search(_text(medicine.get("dosage_form")))
-            or _INHALED_FORM.search(_text(medicine.get("medicine_name")))):
+    inhaled = (normalize_dosage_form(medicine.get("dosage_form")) == "inhaler"
+               or _INHALED_FORM.search(_text(medicine.get("dosage_form")))
+               or _INHALED_FORM.search(_text(medicine.get("medicine_name"))))
+    if inhaled:
+        return "it is an injectable or inhaled form"
+    if not allow_injectable and is_injectable(medicine):
         return "it is an injectable or inhaled form"
     for name in ingredient_names:
         key = normalize_medication_text(name)

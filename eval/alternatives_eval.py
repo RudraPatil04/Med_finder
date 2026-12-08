@@ -87,8 +87,9 @@ CASES = [
     ("Montair LC Kid Tablet DT", "form variant", "compare", []),
     ("Emeset 4 ODT Tablet", "form variant", "compare", []),
     ("CANDID-V 100 MG TABLET", "form variant", "compare", []),
-    # --- must be blocked: injection, inhaler, modified release, NTI ---
-    ("Monocef 1 g Injection", "restricted", "restricted", []),
+    # --- injections: compared since 2026-12-08 (listed by pack price, no pack sizes recorded) ---
+    ("Monocef 1 g Injection", "injection", "compare", ["oframax", "intacef"]),
+    # --- must be blocked: inhaler, modified release, NTI ---
     ("ASTHAlin 100mcg Inhaler", "restricted", "restricted", []),
     ("Glycomet 500 SR Tablet", "restricted", "restricted", []),
     ("Pan-D Capsule PR", "restricted", "restricted", []),

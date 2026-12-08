@@ -8,6 +8,7 @@ from backend.medicine_data import (
     is_modified_release,
     normalize_dosage_form,
     normalize_medication_text,
+    is_injectable,
     restricted_reason,
 )
 from backend.services.drug_catalog_service import enrich_medicine_composition
@@ -19,6 +20,12 @@ PRICE_MAX_AGE_DAYS = 30
 # usable for a year instead of the 30-day window applied to scraped listings.
 REFERENCE_PRICE_MAX_AGE_DAYS = 400
 MARKET_JURISDICTION = "IN"
+INJECTABLE_NOTE = (
+    "Injections and infusions are given by a doctor or nurse. Products with the same recorded "
+    "ingredients and strength are listed for price information only; which product to use is "
+    "the prescriber's decision. The catalog does not record pack sizes for most injections, so "
+    "prices are compared per listed pack and no saving percentage is claimed."
+)
 PACK_QUANTITY = re.compile(r"(\d+)\s*(tablets?|capsules?|softgels?|ml|sachets?|units?)\b", re.I)
 
 
@@ -329,8 +336,11 @@ def get_substitutes(medicine_id, limit=5):
     matchable = potential_matchable and bool(medicine.get("release_type"))
     # Modified-release products, supervised forms and narrow-therapeutic-index
     # ingredients are not offered as cheaper interchangeable options at all.
-    blocked_reason = restricted_reason(medicine, [name for name, _ in signature])
+    blocked_reason = restricted_reason(medicine, [name for name, _ in signature], allow_injectable=True)
     blocked = blocked_reason is not None
+    # Injections and infusions are compared like other forms, but they are given by a
+    # doctor or nurse, and the catalog records no pack size for almost all of them.
+    injectable = is_injectable(medicine)
 
     reference_price_options, reference_price_option_count = (
         ([], 0) if blocked
@@ -379,6 +389,16 @@ def get_substitutes(medicine_id, limit=5):
             candidate_unit = _price_per_unit(price, item.get("pack_size"))
             if not candidate_unit:
                 # A price without a pack size cannot be normalized per unit or pack.
+                # Injections are the exception: listed by their pack price, labelled as
+                # such, and never given a saving percentage.
+                if not (injectable and not reference_unit and not item.get("pack_size")):
+                    continue
+                item["price_is_current"] = _fresh_price(item.get("price_checked_at"))
+                item["match_classification"] = "Same active ingredients and strength - not verified as interchangeable"
+                item["price_basis"] = "listed pack price, pack size not recorded"
+                if reference_has_price and price < float(medicine.get("price") or 0):
+                    item["listed_price_lower"] = True
+                catalog_options.append(item)
                 continue
             item["price_per_unit_value"] = round(candidate_unit[0], 4)
             item["price_is_current"] = _fresh_price(item.get("price_checked_at"))
@@ -574,5 +594,7 @@ def get_substitutes(medicine_id, limit=5):
         "substitutes": confirmed,
         "comparison_status": status,
         "restricted_class_reason": blocked_reason,
+        "injectable": injectable,
+        "injectable_note": INJECTABLE_NOTE if injectable and not blocked else None,
         "message": message,
     }

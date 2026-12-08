@@ -480,13 +480,57 @@ class RxNormFallbackCacheTests(unittest.TestCase):
         names = [item["medicine_name"] for item in get_substitutes(target)["same_composition_options"]]
         self.assertEqual(names, ["Right Telmi H Tablet"])
 
-    def test_injectable_reference_is_not_compared(self):
+    def test_injectable_reference_is_compared_by_listed_pack_price(self):
+        # The catalog records no pack size for almost every injection.
         target = self._add_medicine(
-            "Amoxicillin 500mg Injection", "Amoxicillin (500mg)", form="Injection", pack="1 vial",
+            "Ceftri 1000mg Injection", "Ceftriaxone (1000mg)", price=60, form="Injection",
+            pack=None, strength="1000mg",
         )
+        self._add_medicine("Cheap Ceftri 1000mg Injection", "Ceftriaxone (1000mg)", price=40,
+                           form="Injection", pack=None, strength="1000mg")
+        self._add_medicine("Dear Ceftri 1000mg Injection", "Ceftriaxone (1000mg)", price=90,
+                           form="Injection", pack=None, strength="1000mg")
+        self._add_medicine("Other Ceftri 500mg Injection", "Ceftriaxone (500mg)", price=20,
+                           form="Injection", pack=None, strength="500mg")
+        self._add_medicine("Ceftri 1000mg Tablet", "Ceftriaxone (1000mg)", price=5,
+                           form="Tablet", pack="10 tablets", strength="1000mg")
+
+        result = get_substitutes(target)
+        self.assertNotEqual(result["comparison_status"], "restricted_class")
+        self.assertTrue(result["injectable"])
+        self.assertIn("doctor or nurse", result["injectable_note"])
+        options = result["same_composition_options"]
+        self.assertEqual([item["medicine_name"] for item in options],
+                         ["Cheap Ceftri 1000mg Injection", "Dear Ceftri 1000mg Injection"])
+        self.assertTrue(options[0]["listed_price_lower"])
+        self.assertNotIn("listed_price_lower", options[1])
+        for item in options:
+            # No pack size, so no saving percentage of any kind.
+            self.assertNotIn("estimated_savings_percent", item)
+            self.assertNotIn("savings_percent", item)
+            self.assertEqual(item["price_basis"], "listed pack price, pack size not recorded")
+        self.assertEqual(result["same_composition_alternatives"], [])
+
+    def test_inhaler_reference_is_still_not_compared(self):
+        target = self._add_medicine("Salbu 100mcg Inhaler", "Salbutamol (100mcg)", form="Inhaler",
+                                    pack="200 doses", strength="100mcg")
+        self._add_medicine("Cheap Salbu 100mcg Inhaler", "Salbutamol (100mcg)", price=10,
+                           form="Inhaler", pack="200 doses", strength="100mcg")
         result = get_substitutes(target)
         self.assertEqual(result["comparison_status"], "restricted_class")
-        self.assertIn("injectable", result["restricted_class_reason"])
+        self.assertIn("inhaled", result["restricted_class_reason"])
+        self.assertEqual(result["same_composition_options"], [])
+
+    def test_injection_stays_restricted_outside_the_medicine_page(self):
+        from backend.medicine_data import restricted_reason
+        injection = {"dosage_form": "Injection", "medicine_name": "Ceftri 1000mg Injection"}
+        self.assertIn("injectable", restricted_reason(injection, ["ceftriaxone"]))
+        self.assertIsNone(restricted_reason(injection, ["ceftriaxone"], allow_injectable=True))
+        infusion = {"dosage_form": "Infusion", "medicine_name": "Levo 500mg Infusion"}
+        self.assertIsNone(restricted_reason(infusion, ["levofloxacin"], allow_injectable=True))
+        # Narrow-therapeutic-index injections stay blocked on the medicine page too.
+        self.assertIn("narrow therapeutic index",
+                      restricted_reason(injection, ["phenytoin"], allow_injectable=True))
 
     def test_modified_release_candidate_is_excluded_without_a_release_column(self):
         target = self._add_medicine("Plain Amoxicillin 500mg Capsule", "Amoxicillin (500mg)")
