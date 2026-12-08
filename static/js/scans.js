@@ -212,6 +212,7 @@
         var html = urgentBlock(data);
         if (data.offline_message) {
             html += '<p class="report-offline"><span class="icon icon-info" aria-hidden="true"></span>' + esc(data.offline_message) + "</p>";
+            html += aiErrorBlock(data);
         }
         html += aiBlock(data.ai);
         var topics = topicsBlock(data.topics);
@@ -228,6 +229,12 @@
             "<span><strong>Not a diagnosis.</strong> " + esc(data.disclaimer) + "</span></p>";
         result.innerHTML = html;
         result.hidden = false;
+    }
+
+    function aiErrorBlock(data) {
+        // Google's own reason for an AI failure (key names only, never key values), for whoever runs the site.
+        return data && data.ai_error ? '<details class="ai-error-detail"><summary>Technical detail</summary><p><small>' +
+            esc(data.ai_error) + "</small></p></details>" : "";
     }
 
     function showMessage(message, photo) {
@@ -253,6 +260,7 @@
             .then(function (data) {
                 if (!data.success) {
                     showMessage(data.message || "The file could not be read.", currentPreview);
+                    result.innerHTML += aiErrorBlock(data);
                     if (currentPreview) result.scrollIntoView({ behavior: "smooth", block: "start" });
                     if (data.scanner_url) {
                         result.innerHTML += '<p><a class="pf-btn outline small" href="' + safeUrl(data.scanner_url) + '">Open the prescription scanner</a></p>';
