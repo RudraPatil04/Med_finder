@@ -35,6 +35,15 @@ ROWS = [
     ("Calpol 500mg Tablet", "Calpol", "500mg", "Tablet", "Paracetamol (500mg)"),
     ("Electril Plus Tablet", "Electril Plus", "100mg/2mg", "Tablet",
      "Something (100mg) + Trihexyphenidyl (2mg)"),
+    ("Dynapar Tablet", "Dynapar", "50mg", "Tablet", "Diclofenac (50mg)"),
+    ("Dynapar SR 100 Tablet", "Dynapar", "100mg", "Tablet", "Diclofenac (100mg)"),
+    ("Dynapar AQ 75mg Injection", "Dynapar", "75mg", "Injection", "Diclofenac (75mg)"),
+    ("Dynaparin 75mg Injection", "Dynaparin", "75mg", "Injection", "Diclofenac (75mg)"),
+    ("Amoxil 500mg Capsule", "Amoxil", "500mg", "Capsule", "Amoxycillin (500mg)"),
+    ("Amoxil 250mg Tablet", "Amoxil", "250mg", "Tablet", "Amoxycillin (250mg)"),
+    ("Amoxil 500mg Injection", "Amoxil", "500mg", "Injection", "Amoxycillin (500mg)"),
+    ("Ciprobid 500 Tablet", "Ciprobid", "500mg", "Tablet", "Ciprofloxacin (500mg)"),
+    ("Ciprobid 200mg Infusion", "Ciprobid", "200mg", "Infusion", "Ciprofloxacin (200mg)"),
 ]
 
 
@@ -131,6 +140,32 @@ class SearchRankingTests(unittest.TestCase):
             {"medicine_name": "Ondem 8mg Injection", "composition": None}), [])
         self.assertEqual(medicine_service._record_ingredient_keys(
             {"medicine_name": "atorvastatin 10 MG Oral Tablet", "composition": None}), ["atorvastatin"])
+
+    def test_injection_word_puts_the_brand_injection_first(self):
+        for query in ("Dynapar injection", "dynapar inj", "DYNAPAR IV"):
+            names = self.names_detailed(query)
+            self.assertEqual(names[0], "Dynapar AQ 75mg Injection", query)
+            # A look-alike brand's injection does not jump the real brand.
+            self.assertLess(names.index("Dynapar Tablet"), names.index("Dynaparin 75mg Injection"))
+        self.assertEqual(self.names_detailed("Ciprobid injection")[0], "Ciprobid 200mg Infusion")
+        self.assertEqual(self.names_detailed("Ondem injection")[0], "Ondem 8mg Injection")
+
+    def test_salt_with_injection_word_lists_injections_first(self):
+        self.assertEqual(self.names_detailed("amoxicillin injection")[0], "Amoxil 500mg Injection")
+        self.assertEqual(self.names_detailed("diclofenac inj")[0:2],
+                         ["Dynapar AQ 75mg Injection", "Dynaparin 75mg Injection"])
+        self.assertEqual(self.names_detailed("amoxicillin capsule")[0], "Amoxil 500mg Capsule")
+
+    def test_no_form_word_keeps_the_usual_order(self):
+        self.assertEqual(medicine_service._requested_forms("Dynapar"), ())
+        self.assertEqual(self.names_detailed("Dynapar")[0], "Dynapar Tablet")
+        self.assertEqual(self.names_detailed("amoxicillin")[0], "Amoxil 250mg Tablet")
+        # Form words only count as whole words ("Captopril" is not "cap").
+        self.assertEqual(medicine_service._requested_forms("captopril"), ())
+        self.assertEqual(medicine_service._requested_forms("Tablet"), ("tablet",))
+
+    def names_detailed(self, query):
+        return [row["medicine_name"] for row in self.detailed(query)["rows"]]
 
     def test_common_brand_family_leads_a_partial_query(self):
         self.assertTrue(self.names("Augm")[0].startswith("Augmentin"))

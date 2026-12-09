@@ -24,7 +24,7 @@ from backend.medicine_data import (
     normalize_medication_text, pack_quantity, parse_composition, restricted_reason,
 )
 from backend.services.search_ranking import (
-    Query, best_tier, correct_query, generic_ingredient, rank_records,
+    Query, best_tier, correct_query, generic_ingredient, rank_records, score_record,
 )
 
 
@@ -44,7 +44,7 @@ def _search_ingredient_key(keyword):
         return None
     text = re.sub(r"\d+(?:\.\d+)?\s*(?:mcg|μg|µg|mg|g|kg|ml|l|iu|units?|%)?", " ", text)
     text = re.sub(
-        r"\b(?:oral|tablet|tablets|tab|capsule|capsules|cap|syrup|suspension|injection|cream|ointment|gel|drops|spray|inhaler|solution|immediate|extended|sustained|controlled|modified|delayed|release|xr|er|sr|cr|mr|xl)\b",
+        r"\b(?:oral|tablet|tablets|tab|capsule|capsules|cap|syrup|suspension|injection|injections|inj|injectable|infusion|iv|vial|vials|cream|ointment|gel|drops|spray|inhaler|solution|immediate|extended|sustained|controlled|modified|delayed|release|xr|er|sr|cr|mr|xl)\b",
         " ", text,
     )
     key = normalize_medication_text(text)
@@ -104,6 +104,52 @@ def _filter_single_ingredient_search(keyword, records):
         record for record, ingredients in parsed
         if len(ingredients) == 1 and is_requested(ingredients[0])
     ]
+
+
+# A form word in the query ("ceftriaxone injection", "dynapar inj") names the
+# stored dosage forms the person wants first. Only these exact words count.
+_QUERY_FORM_WORDS = (
+    (("injection", "injections", "inj", "injectable", "infusion", "iv", "vial", "vials"),
+     ("injection", "infusion")),
+    (("tablet", "tablets", "tab", "tabs"), ("tablet",)),
+    (("capsule", "capsules", "cap", "caps"), ("capsule",)),
+    (("syrup", "suspension"), ("syrup", "suspension", "dry syrup")),
+)
+
+
+def _requested_forms(keyword):
+    """Stored dosage forms (lowercase) a form word in the query asks for, or ()."""
+    words = set(re.findall(r"[a-z]+", (keyword or "").casefold()))
+    forms = []
+    for query_words, stored_forms in _QUERY_FORM_WORDS:
+        if words.intersection(query_words):
+            forms.extend(stored_forms)
+    return tuple(forms)
+
+
+def _prefer_requested_forms(keyword, records):
+    """Put rows in the form the query names first, keeping their order otherwise.
+
+    For a brand query only close name matches move up (within one tier of
+    the best match, never a loose substring match or a wrong strength), so
+    "dolo injection" lists Dolo infusions first but not Dolonex.
+    """
+    forms = _requested_forms(keyword)
+    if not forms or not records:
+        return records
+    generic = bool(_generic_key(keyword))
+    query = None if generic else Query(keyword)
+    best = None if generic else best_tier(query, records)
+
+    def preferred(record):
+        if str(_record_value(record, "dosage_form") or "").casefold() not in forms:
+            return False
+        if generic:
+            return True
+        tier = score_record(query, record)[0]
+        return tier < 4 and tier <= best + 1
+
+    return sorted(records, key=lambda record: 0 if preferred(record) else 1)
 
 
 def _search_strength_pattern(keyword):
@@ -391,11 +437,21 @@ def _search_local_names(keyword, limit, candidates=400):
         )
         params += [f"{text}%", f"% {text}%", f"%-{text}%", f"{text}%"]
     rough_text = text or keyword
+    # "Pan 40 injection": rows in the named form whose name starts with the
+    # words ("PAN IV Injection") must reach ranking, even without the number.
+    form_order, form_params = "", []
+    forms = _requested_forms(keyword)
+    if forms and text:
+        placeholders = ", ".join("?" for _ in forms)
+        form_order = (f"CASE WHEN lower(coalesce(dosage_form, '')) IN ({placeholders}) "
+                      "AND (medicine_name LIKE ? OR medicine_name LIKE ?) THEN 0 ELSE 1 END,")
+        form_params = [*forms, f"{text} %", f"{text}-%"]
     sql = f"""
     SELECT {SEARCH_COLUMNS}
     FROM medicines
     WHERE {" OR ".join(conditions)}
     ORDER BY
+        {form_order}
         CASE WHEN ? <> '' AND medicine_name LIKE ? THEN 0 ELSE 1 END,
         CASE
             WHEN lower(trim(medicine_name)) = lower(?) THEN 0
@@ -409,6 +465,7 @@ def _search_local_names(keyword, limit, candidates=400):
     """
     # Rows naming both the words and the strength ("Himalaya Liv.52") must
     # survive the candidate limit, whatever their alphabetical place.
+    params += form_params
     params += [query.number or "", f"%{rough_text}%{query.number or ''}%"]
     params += [rough_text, f"{rough_text} %", f"{rough_text}-%", f"{rough_text}%",
                f"{rough_text}%", candidates]
@@ -464,6 +521,14 @@ def _search_local_generic(keyword, limit):
         END"""
     rank_params = (keyword, keyword)
 
+    # "Amoxicillin injection": the named form must survive the row limit.
+    forms = _requested_forms(keyword)
+    if forms:
+        placeholders = ", ".join("?" for _ in forms)
+        rank_sql += f""",
+        CASE WHEN lower(coalesce(dosage_form, '')) IN ({placeholders}) THEN 0 ELSE 1 END"""
+        rank_params += forms
+
     query = f"""
     SELECT {SEARCH_COLUMNS}
     FROM medicines
@@ -497,9 +562,10 @@ def _cache_result(cache_key, result_count):
 
 
 def _local_results(keyword, limit):
-    return _dedupe_search_records(
+    rows = _dedupe_search_records(
         _filter_single_ingredient_search(keyword, _search_local(keyword, limit * 3))
-    )[:limit]
+    )
+    return _prefer_requested_forms(keyword, rows)[:limit]
 
 
 def search_medicines_detailed(keyword, limit=20, enable_api_fallback=True, allow_correction=False):
@@ -561,9 +627,9 @@ def search_medicines(keyword, limit=20, enable_api_fallback=True):
 
     # Over-fetch because combination products are filtered out for generic
     # ingredient searches after the query has been ranked.
-    local_results = _dedupe_search_records(
+    local_results = _prefer_requested_forms(keyword, _dedupe_search_records(
         _filter_single_ingredient_search(keyword, _search_local(keyword, limit * 3))
-    )
+    ))
 
     # An existing local match is enough; don't call an external API just to fill the page.
     if local_results or not enable_api_fallback:

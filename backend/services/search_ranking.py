@@ -17,6 +17,7 @@ FORM_WORDS = frozenset("""
 tablet tablets tab tabs capsule capsules cap caps syrup suspension injection
 infusion cream ointment gel drops drop spray inhaler solution oral lotion
 powder sachet granules strip bottle vial ampoule kit
+injections inj injectable iv vials
 """.split())
 UNIT_WORDS = frozenset("mg mcg ug g gm kg ml l iu unit units w v ww wv".split())
 
