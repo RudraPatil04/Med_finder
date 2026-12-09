@@ -511,6 +511,57 @@ class RxNormFallbackCacheTests(unittest.TestCase):
             self.assertEqual(item["price_basis"], "listed pack price, pack size not recorded")
         self.assertEqual(result["same_composition_alternatives"], [])
 
+    def test_injection_with_a_bogus_pack_is_ranked_by_its_pack_price(self):
+        # "Pack 40 Injection" carries pack "40 units" (read from "40mg"); a per-unit
+        # price from it (Rs 1.15) must not rank it ahead of cheaper vials.
+        kwargs = {"form": "Injection", "strength": "40mg"}
+        target = self._add_medicine("Panto IV Injection", "Pantoprazole (40mg)", price=53, pack=None, **kwargs)
+        self._add_medicine("Pack 40 Injection", "Pantoprazole (40mg)", price=46, pack="40 units", **kwargs)
+        self._add_medicine("Cheap Panto Injection", "Pantoprazole (40mg)", price=16, pack=None, **kwargs)
+        options = get_substitutes(target)["same_composition_options"]
+        self.assertEqual([item["medicine_name"] for item in options],
+                         ["Cheap Panto Injection", "Pack 40 Injection"])
+        self.assertEqual(options[1]["price_basis"], "listed pack price")
+        self.assertNotIn("price_per_unit_value", options[1])
+
+    def test_implausibly_low_catalog_price_is_flagged_and_listed_last(self):
+        kwargs = {"form": "Tablet", "pack": "10 tablets", "strength": "500mg"}
+        target = self._add_medicine("Azi 500 Tablet", "Azithromycin (500mg)", price=300, **kwargs)
+        for index, price in enumerate([150, 160, 170, 180, 190, 200]):
+            self._add_medicine("Azi Brand %d 500mg Tablet" % index, "Azithromycin (500mg)", price=price, **kwargs)
+        self._add_medicine("Too Cheap Azi 500mg Tablet", "Azithromycin (500mg)", price=10, **kwargs)
+        options = get_substitutes(target, limit=20)["same_composition_options"]
+        self.assertEqual(options[-1]["medicine_name"], "Too Cheap Azi 500mg Tablet")
+        flagged = options[-1]
+        self.assertTrue(flagged["price_outlier_low"])
+        self.assertIn("Check at the pharmacy", flagged["price_note"])
+        self.assertNotIn("estimated_savings_percent", flagged)
+        for item in options[:-1]:
+            self.assertNotIn("price_outlier_low", item)
+            self.assertGreater(item["estimated_savings_percent"], 0)
+
+    def test_small_groups_are_not_judged_for_price(self):
+        kwargs = {"form": "Tablet", "pack": "10 tablets", "strength": "500mg"}
+        target = self._add_medicine("Azi 500 Tablet", "Azithromycin (500mg)", price=300, **kwargs)
+        self._add_medicine("Azi Brand 500mg Tablet", "Azithromycin (500mg)", price=150, **kwargs)
+        self._add_medicine("Cheap Azi 500mg Tablet", "Azithromycin (500mg)", price=10, **kwargs)
+        options = get_substitutes(target)["same_composition_options"]
+        self.assertEqual(options[0]["medicine_name"], "Cheap Azi 500mg Tablet")
+        self.assertNotIn("price_outlier_low", options[0])
+
+    def test_lb_products_match_only_other_lb_products(self):
+        # The catalog dropped "Lactobacillus (60Million spores)" from many "LB" rows.
+        kwargs = {"form": "Tablet", "pack": "10 tablets", "strength": "500mg"}
+        composition = "Amoxycillin (500mg) + Clavulanic Acid (125mg)"
+        plain = self._add_medicine("Clav 625 Tablet", composition, price=200, **kwargs)
+        self._add_medicine("Other Clav 625 Tablet", composition, price=100, **kwargs)
+        lb = self._add_medicine("Clav LB 625 Tablet", composition, price=90, **kwargs)
+        self._add_medicine("Other Clav LB Tablet", composition, price=80, **kwargs)
+        plain_names = [item["medicine_name"] for item in get_substitutes(plain)["same_composition_options"]]
+        self.assertEqual(plain_names, ["Other Clav 625 Tablet"])
+        lb_names = [item["medicine_name"] for item in get_substitutes(lb)["same_composition_options"]]
+        self.assertEqual(lb_names, ["Other Clav LB Tablet"])
+
     def test_inhaler_reference_is_still_not_compared(self):
         target = self._add_medicine("Salbu 100mcg Inhaler", "Salbutamol (100mcg)", form="Inhaler",
                                     pack="200 doses", strength="100mcg")

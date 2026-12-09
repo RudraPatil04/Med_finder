@@ -37,14 +37,19 @@ strength 200mg, which is how the other 200 mg bottles are recorded. Only
 these two concentrations and a stated bottle volume are accepted.
 
 Genuine ofloxacin injections (Oflochem 200mg Infusion, ...) say ofloxacin
-in the dataset and are never touched. Tablets and other forms are left as
-they are.
+in the dataset and are never touched. Other forms are left as they are,
+except tablets when --tablets is given (added 2026-12-08): Ciprobid 500,
+Ciplox, Cifran ... tablets carry the same build error and are corrected under
+exactly the same evidence rules (single ingredient, every dataset entry of
+that name says ciprofloxacin, same mg amount).
 
 Dry run by default. --apply copies the database first.
 
 Usage:
     python -m etl.fix_ciprofloxacin_injections
     python -m etl.fix_ciprofloxacin_injections --apply
+    python -m etl.fix_ciprofloxacin_injections --tablets            (dry run, tablets too)
+    python -m etl.fix_ciprofloxacin_injections --tablets --apply
 
 Undo: restore the backup printed by --apply. Corrected rows carry
 composition_source = 'Source dataset listing text (ciprofloxacin fix)'.
@@ -70,10 +75,12 @@ from backend.medicine_data import make_product_key, parse_composition
 
 COMPOSITION_SOURCE = "Source dataset listing text (ciprofloxacin fix)"
 INJECTABLE_FORMS = ("injection", "infusion")
+TABLET_FORMS = ("tablet",)
 # Brands the dataset lists as ciprofloxacin although they are not.
 KNOWN_DATASET_ERRORS = ("cefobang",)
 
 _INJECTABLE_NAME = re.compile(r"\b(?:injection|infusion)\b", re.I)
+_TABLET_NAME = re.compile(r"\btablets?\b", re.I)
 _QUINOLONE = re.compile(r"(ciprofloxacin|ofloxacin)\s*\(([^)]*)\)", re.I)
 _AMOUNT = re.compile(r"^(\d+(?:\.\d+)?)\s*(mcg|mg|gm|g)$", re.I)
 _UNIT_MG = {"mcg": 0.001, "mg": 1.0, "g": 1000.0, "gm": 1000.0}
@@ -134,8 +141,8 @@ def is_known_error(medicine_name):
 # Source dataset
 # ============================================================
 
-def load_source_listings(csv_path):
-    """{medicine name: set of (drug, amount) or None} for injectable rows."""
+def load_source_listings(csv_path, include_tablets=False):
+    """{medicine name: set of (drug, amount) or None} for injectable (and tablet) rows."""
     found = {}
     with open(csv_path, encoding="utf-8", errors="replace", newline="") as handle:
         reader = csv.reader(handle, delimiter="\t")
@@ -148,7 +155,10 @@ def load_source_listings(csv_path):
             if len(row) <= max(text_col, name_col):
                 continue
             name = row[name_col].strip()
-            if not name or not _INJECTABLE_NAME.search(name):
+            if not name:
+                continue
+            if not (_INJECTABLE_NAME.search(name)
+                    or (include_tablets and _TABLET_NAME.search(name))):
                 continue
             found.setdefault(name, set()).add(listing_quinolone(row[text_col]))
     return found
@@ -174,8 +184,8 @@ def unfilled_rows(connection):
 # Plan / apply
 # ============================================================
 
-def candidate_rows(connection):
-    placeholders = ",".join("?" * len(INJECTABLE_FORMS))
+def candidate_rows(connection, forms=INJECTABLE_FORMS):
+    placeholders = ",".join("?" * len(forms))
     return connection.execute(
         f"""SELECT m.id, m.medicine_name, m.brand_name, m.strength, m.dosage_form,
                    m.release_type, m.pack_size, m.composition,
@@ -186,14 +196,15 @@ def candidate_rows(connection):
               AND i.ingredient_name_norm = 'ofloxacin'
               AND (SELECT count(*) FROM medicine_ingredients j WHERE j.medicine_id = m.id) = 1
             ORDER BY m.id""",
-        INJECTABLE_FORMS,
+        tuple(forms),
     ).fetchall()
 
 
-def plan_fix(connection, source):
+def plan_fix(connection, source, include_tablets=False):
     """Return (plan, skipped Counter, genuine ofloxacin count)."""
     plan, skipped, genuine = [], Counter(), 0
-    for row in candidate_rows(connection):
+    forms = INJECTABLE_FORMS + (TABLET_FORMS if include_tablets else ())
+    for row in candidate_rows(connection, forms):
         listings = source.get((row["medicine_name"] or "").strip())
         if not listings:
             skipped["not in the dataset"] += 1
@@ -354,6 +365,8 @@ def main(argv=None):
     parser.add_argument("--apply", action="store_true", help="write the rows (default: dry run)")
     parser.add_argument("--db", default=str(MEDICINE_DATABASE), help="database file")
     parser.add_argument("--csv", default=str(ORIGINAL_DATASET), help="source dataset (tab-separated)")
+    parser.add_argument("--tablets", action="store_true",
+                        help="also correct tablets (Ciprobid, Ciplox, Cifran ...)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -362,11 +375,11 @@ def main(argv=None):
         if not Path(path).is_file():
             raise SystemExit(f"Missing {label}: {path}")
 
-    source = load_source_listings(args.csv)
+    source = load_source_listings(args.csv, include_tablets=args.tablets)
     connection = sqlite3.connect(args.db)
     connection.row_factory = sqlite3.Row
     try:
-        plan, skipped, genuine = plan_fix(connection, source)
+        plan, skipped, genuine = plan_fix(connection, source, include_tablets=args.tablets)
         report(plan, skipped, genuine)
         if not args.apply:
             print("\nDry run. Re-run with --apply to write these rows (the database is copied first).")
