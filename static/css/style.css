@@ -2627,7 +2627,7 @@ input[type="range"] {
     grid-template-areas:
         "copy price"
         "badges badges";
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto 1fr auto;
     align-items: start;
     column-gap: 12px;
     padding: 14px 16px;
@@ -2658,6 +2658,16 @@ input[type="range"] {
     font-size: 14px;
     line-height: 1.35;
     color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.cheaper-salt {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
     overflow-wrap: anywhere;
 }
 

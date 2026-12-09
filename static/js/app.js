@@ -715,7 +715,7 @@
         // difference is shown only when the list and this brand's price are both current.
         const referenceHtml = !referenceOptions.length ? '' : '<div class="cheaper-reference">' +
             '<p class="eyebrow">Jan Aushadhi list price</p>' +
-            '<p class="cheaper-reference-note">Government generic price for the same ingredients and strength. Not this brand, and not proof they can be swapped.</p>' +
+            '<p class="cheaper-reference-note">' + escapeHtml(referenceNote(referenceOptions[0])) + '</p>' +
             '<div class="cheaper-list">' + referenceOptions.slice(0, 3).map(function (item) {
                 const unit = item.unit || 'unit';
                 const unitLabel = item.price_per_unit
@@ -811,6 +811,7 @@
                 outlierNote(item) +
                 '</div>' +
                 cheaperPriceBlock(item.price, pill, source, unitLabel) +
+                (item.composition ? '<span class="cheaper-salt">' + escapeHtml(item.composition) + '</span>' : '') +
                 (labels.length ? '<span class="pick-badges">' + labels.map(function (label) {
                     return '<span class="pick-badge' + (label === 'Verified saving' ? ' verified' : '') + '">' + escapeHtml(label) + '</span>';
                 }).join('') + '</span>' : '') +
@@ -2286,6 +2287,16 @@
         return unitPriceFormatter.format(Number(value || 0));
     }
 
+    // One sentence for the Jan Aushadhi box: which salt, which list date, and
+    // that it is a generic of the same salt, not the brand shown beside it.
+    function referenceNote(item) {
+        const salt = item.composition || "the same ingredients and strength";
+        const observed = formatDateValue(item.observed_at);
+        const dated = observed ? "list dated " + observed : "list date not published";
+        return "Government generic (Jan Aushadhi) price for " + salt + ", " + dated +
+            ". A generic of the same salt, not the brand shown above. Your doctor or pharmacist decides on any switch.";
+    }
+
     function formatDateValue(value) {
         if (!value) return "";
         const parsed = new Date(value);
@@ -2454,7 +2465,7 @@
             if (!referenceOptions.length) return '';
             return '<section class="comparison-section reference-price-section">' +
                 '<h3>Jan Aushadhi list price for the same composition <span class="count-badge">' + referenceOptions.length + '</span></h3>' +
-                '<p class="disclaimer">Government generic price for the same ingredients and strength. Not this brand, and not proof they can be swapped.</p>' +
+                '<p class="disclaimer">' + escapeHtml(referenceNote(referenceOptions[0])) + '</p>' +
                 '<div class="substitutes-list">' + referenceOptions.map(function (item) {
                     const unit = item.unit || 'unit';
                     const unitLabel = item.price_per_unit
