@@ -137,7 +137,7 @@ def search_generic_by_form(keyword, family, limit=FORM_RESULT_LIMIT):
     return _dedupe_search_records([dict(row) for row in rows])[:limit]
 
 
-def add_other_form_samples(keyword, rows, overview, after=3, max_families=3, limit=20):
+def add_other_form_samples(keyword, rows, overview, after=3, per_family=2, max_samples=6, limit=20):
     """Put one listing of each other form family into a salt search's rows.
 
     A plain salt search ("diclofenac") returns its best 20 matches, which are
@@ -145,7 +145,7 @@ def add_other_form_samples(keyword, rows, overview, after=3, max_families=3, lim
     `overview` (largest first) that none of `rows` belongs to, one listing of
     that family (priced first) is inserted after the first `after` rows, so the
     top matches keep their order and the first page shows the other forms.
-    The list is cut back to `limit` rows (the tail of the best matches). Rows are returned unchanged when there
+    At most `max_samples` are added. The list is cut back to `limit` rows (the tail of the best matches). Rows are returned unchanged when there
     is no overview or the query asked for a form ("diclofenac injection").
     """
     from backend.services.medicine_service import _requested_forms
@@ -157,14 +157,17 @@ def add_other_form_samples(keyword, rows, overview, after=3, max_families=3, lim
     samples = []
     for entry in overview.get("forms") or []:
         family = entry.get("family")
-        if family in present or len(samples) >= max_families:
+        if family in present:
             continue
+        taken = 0
         for row in search_generic_by_form(keyword, family) or []:
+            if taken >= per_family or len(samples) >= max_samples:
+                break
             row = dict(row)
             if row.get("id") not in seen:
                 samples.append(row)
                 seen.add(row.get("id"))
-                break
+                taken += 1
     if not samples:
         return rows
     mixed = rows[:after] + samples + rows[after:]

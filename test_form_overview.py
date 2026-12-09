@@ -111,10 +111,11 @@ class FormOverviewTests(unittest.TestCase):
         mixed = form_overview.add_other_form_samples("amoxicillin", tablets, overview)
         self.assertEqual(len(mixed), 20)
         self.assertEqual(mixed[:3], tablets[:3])
-        # One listing of each missing family, largest family first, priced first.
-        self.assertEqual([r["medicine_name"] for r in mixed[3:6]],
-                         ["Amoxil 500mg Injection", "Mox 500 Capsule", "Mox Kid Dry Syrup"])
-        self.assertEqual(mixed[6:], tablets[3:17])
+        # Up to two listings of each missing family, largest family first, priced first.
+        self.assertEqual([r["medicine_name"] for r in mixed[3:7]],
+                         ["Amoxil 500mg Injection", "Hipen 250mg Injection",
+                          "Mox 500 Capsule", "Mox Kid Dry Syrup"])
+        self.assertEqual(mixed[7:], tablets[3:16])
 
     def test_no_samples_for_form_queries_brands_or_present_forms(self):
         tablets = [{"id": 1, "medicine_name": "Tab", "dosage_form": "Tablet"}]
