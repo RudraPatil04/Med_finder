@@ -11,6 +11,9 @@
         page: 1,
         pageSize: 12,
         query: "",
+        searchRows: [],
+        forms: null,
+        formView: "All",
         searchRequestId: 0
     };
 
@@ -297,11 +300,27 @@
         document.getElementById("categoryFilters").addEventListener("click", function (event) {
             const button = event.target.closest("button");
             if (!button) return;
-            state.category = button.dataset.category || "All";
+            const category = button.dataset.category || "All";
+            // Salt searches: load that form's listings instead of filtering
+            // the 20 best matches (which are mostly one form).
+            if (state.forms && (category === "All" ? state.formView && state.formView !== "All" : formCount(category))) {
+                showFormListings(category);
+                return;
+            }
+            state.category = category;
             this.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
             button.classList.add("active");
             filterResults();
         });
+
+        const formOverview = document.getElementById("formOverview");
+        if (formOverview) {
+            formOverview.addEventListener("click", function (event) {
+                const button = event.target.closest("[data-form-family]");
+                if (!button) return;
+                showFormListings(button.getAttribute("data-form-family"));
+            });
+        }
 
         const maxPrice = document.getElementById("maxPrice");
         const maxPriceLabel = document.getElementById("maxPriceLabel");
@@ -403,6 +422,7 @@
         }
 
         state.query = query;
+        state.formView = "All";
         container.innerHTML = skeletonCards(6);
         count.textContent = "Searching…";
         const pagination = document.getElementById("pagination");
@@ -414,6 +434,8 @@
         renderSearchCorrection(data && data.corrected_query, query);
         if (!data || !data.success) {
             resetSearchResults();
+            state.forms = null;
+            renderFormOverview();
             renderSearchNotice(null);
             clearCheaperAlternatives();
             container.innerHTML = noResultsState(query);
@@ -421,11 +443,93 @@
             return;
         }
         state.medicines = data.data || [];
+        state.searchRows = state.medicines;
+        state.forms = data.forms || null;
         state.page = 1;
         renderSearchNotice(data.notice, data.related);
+        renderFormOverview();
+        if (state.category !== "All" && formCount(state.category)) {
+            showFormListings(state.category);
+            return;
+        }
         filterResults();
         loadCheaperAlternatives(data.data[0], requestId);
     }
+
+    // --- form-overview:start
+    // A salt search ("amoxicillin") lists tablets first, so capsules, syrups and
+    // injections of the same salt did not show. The server reports how many
+    // listings exist per form; each chip loads that form's listings.
+    function formCount(family) {
+        const forms = state.forms && state.forms.forms;
+        if (!forms) return 0;
+        const found = forms.find(function (f) { return f.family === family; });
+        return found ? Number(found.count || 0) : 0;
+    }
+
+    function renderFormOverview(loadedCount) {
+        const box = document.getElementById("formOverview");
+        if (!box) return;
+        const forms = state.forms && state.forms.forms;
+        if (!forms || forms.length < 2) {
+            box.hidden = true;
+            box.innerHTML = "";
+            return;
+        }
+        const active = state.formView || "All";
+        const chips = ['<button type="button" data-form-family="All" class="' + (active === "All" ? "active" : "") +
+            '" aria-pressed="' + (active === "All") + '">Best matches</button>'].concat(forms.map(function (f) {
+            const on = active === f.family;
+            return '<button type="button" data-form-family="' + escapeHtml(f.family) + '" class="' + (on ? "active" : "") +
+                '" aria-pressed="' + on + '">' + escapeHtml(f.label) + ' <span class="form-count">' +
+                escapeHtml(String(f.count)) + '</span></button>';
+        }));
+        let note = "";
+        if (active !== "All") {
+            const total = formCount(active);
+            const label = (forms.find(function (f) { return f.family === active; }) || {}).label || active;
+            note = '<p class="form-overview-note">Showing ' + escapeHtml(label.toLowerCase()) + ' listings' +
+                (loadedCount && total > loadedCount ? ' (first ' + loadedCount + ' of ' + total + ', priced first)' : '') +
+                '. Forms differ in dose and use: take the form your doctor prescribed.</p>';
+        }
+        box.innerHTML = '<p class="form-overview-title"><strong>Available forms</strong> of ' +
+            escapeHtml(state.forms.ingredient || state.query) + ' in the catalog</p>' +
+            '<div class="chip-group form-chips">' + chips.join("") + '</div>' + note;
+        box.hidden = false;
+    }
+
+    function syncCategoryButtons(family) {
+        const group = document.getElementById("categoryFilters");
+        if (!group) return;
+        group.querySelectorAll("button").forEach(function (b) {
+            b.classList.toggle("active", (b.dataset.category || "All") === family);
+        });
+    }
+
+    async function showFormListings(family) {
+        const requestId = ++state.searchRequestId;
+        state.category = family;
+        state.formView = family;
+        syncCategoryButtons(family);
+        if (family === "All") {
+            state.medicines = state.searchRows || [];
+            renderFormOverview();
+            filterResults();
+            loadCheaperAlternatives(state.medicines[0], requestId);
+            return;
+        }
+        const container = document.getElementById("searchResults");
+        container.innerHTML = skeletonCards(6);
+        const data = await fetchJson("/api/search?q=" + encodeURIComponent(state.query) +
+            "&form=" + encodeURIComponent(family));
+        if (requestId !== state.searchRequestId) return;
+        // The list holds only this form, so the form filter keeps all of it.
+        state.medicines = (data && data.success && data.data) || [];
+        renderFormOverview(state.medicines.length);
+        filterResults();
+        loadCheaperAlternatives(state.medicines[0], requestId);
+    }
+    // --- form-overview:end
 
     // A misspelled search is retried with catalog spelling. Say plainly which
     // words were searched: a look-alike name can be a different medicine.

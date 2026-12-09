@@ -28,6 +28,7 @@ from backend.care_notes import care_note_for_composition
 from backend.ingredient_uses import USES_NOTE, buy_links, ingredient_uses
 from backend.services.price_comparison_service import compare_current_prices
 from backend.services.price_enrichment_service import persist_reference_price
+from backend.services.form_overview import form_overview, search_generic_by_form
 from backend.services.enrichment_worker import request_enrichment
 from backend.services.live_price_refresh import substitutes_with_live_prices, live_prices_enabled
 from backend.services.image_lookup import MAX_IDS_PER_REQUEST, fill_images
@@ -65,10 +66,31 @@ def search():
     # exact=1 searches the words as typed, without spelling correction.
     exact = request.args.get("exact", "").strip() == "1"
 
+    # form=<family> lists one form of a salt ("amoxicillin" injections); the
+    # normal results and their ranking are untouched when it is absent.
+    form = request.args.get("form", "").strip().lower()
+    if form:
+        form_rows = search_generic_by_form(keyword, form)
+        if form_rows is not None:
+            return jsonify({
+                "success": True,
+                "count": len(form_rows),
+                "data": form_rows,
+                "form": form,
+                "notice": None,
+                "related": [],
+                "corrected_query": None,
+                "original_query": keyword,
+            })
+
     pop_issues()
     result = search_medicines_detailed(keyword, allow_correction=not exact)
     rows = [dict(row) for row in result["rows"]]
     corrected = result.get("corrected_query")
+    try:
+        forms = form_overview(corrected or keyword)
+    except Exception:
+        forms = None
     ingredient, related = related_by_ingredient(rows)
     notice = build_notice(corrected or keyword, rows, pop_issues(), ingredient, related)
     if not rows:
@@ -84,6 +106,8 @@ def search():
         # searched instead; the page must say so.
         "corrected_query": corrected,
         "original_query": keyword,
+        # Salt searches: how many listings exist in each form family.
+        "forms": forms,
     })
 
 
