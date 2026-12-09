@@ -28,7 +28,9 @@ from backend.care_notes import care_note_for_composition
 from backend.ingredient_uses import USES_NOTE, buy_links, ingredient_uses
 from backend.services.price_comparison_service import compare_current_prices
 from backend.services.price_enrichment_service import persist_reference_price
-from backend.services.form_overview import form_overview, search_generic_by_form
+from backend.services.form_overview import (
+    add_other_form_samples, form_overview, search_generic_by_form,
+)
 from backend.services.enrichment_worker import request_enrichment
 from backend.services.live_price_refresh import substitutes_with_live_prices, live_prices_enabled
 from backend.services.image_lookup import MAX_IDS_PER_REQUEST, fill_images
@@ -95,6 +97,12 @@ def search():
     notice = build_notice(corrected or keyword, rows, pop_issues(), ingredient, related)
     if not rows:
         record_miss(keyword)
+    # "diclofenac": the 20 best matches can all be tablets; show one listing of
+    # each other form after the top three so injections etc. are visible.
+    try:
+        rows = add_other_form_samples(corrected or keyword, rows, forms)
+    except Exception as error:
+        print(f"Form samples skipped: {error}")
 
     return jsonify({
         "success": True,

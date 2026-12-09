@@ -205,6 +205,13 @@ class SearchRankingTests(unittest.TestCase):
         result = self.detailed("Calpol")
         self.assertIsNone(result["corrected_query"])
 
+    def test_swapped_letters_misspelling_of_an_ingredient(self):
+        from backend.services.search_ranking import _swapped_letters_ingredient
+        ingredients = {"diclofenac": 900, "dicyclomine": 300, "paracetamol": 5000}
+        self.assertEqual(_swapped_letters_ingredient("dicolfinca", ingredients), "diclofenac")
+        self.assertIsNone(_swapped_letters_ingredient("dicolf", ingredients))
+        self.assertIsNone(_swapped_letters_ingredient("electral", ingredients))
+
     def test_rare_lookalike_is_not_offered_for_an_unknown_brand(self):
         # "Electral" (ORS) must not silently become "Electril Plus".
         result = self.detailed("Electral")

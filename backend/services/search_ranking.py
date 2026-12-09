@@ -242,6 +242,31 @@ def generic_ingredient(key):
     return max(prefixed)[1] if prefixed else None
 
 
+def _swapped_letters_ingredient(word, ingredients):
+    """The ingredient a long misspelling with moved letters names, or None.
+
+    "dicolfinca" is too far from "diclofenac" letter by letter (70%), but has
+    nearly the same letters. Only words of seven letters or more are tried,
+    against ingredient names with the same first letter and length within one,
+    whose sorted letters agree at least 90%; the most listed one wins.
+    """
+    from rapidfuzz import fuzz
+
+    if len(word) < 7:
+        return None
+    letters = "".join(sorted(word))
+    best = None
+    for norm, count in ingredients.items():
+        if (not norm.isalpha() or norm[0] != word[0]
+                or abs(len(norm) - len(word)) > 1):
+            continue
+        if fuzz.ratio("".join(sorted(norm)), letters) < 90 or fuzz.ratio(word, norm) < 60:
+            continue
+        if best is None or count > best[0]:
+            best = (count, norm)
+    return best[1] if best else None
+
+
 def correct_query(query):
     """Return a corrected query string for a misspelled one, or None.
 
@@ -276,7 +301,9 @@ def correct_query(query):
             corrected.append(best[1])
             changed = True
         else:
-            corrected.append(word)
+            swapped = _swapped_letters_ingredient(word, ingredients)
+            corrected.append(swapped or word)
+            changed = changed or bool(swapped)
     if not changed:
         return None
     text = " ".join(corrected)

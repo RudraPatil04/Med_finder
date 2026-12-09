@@ -104,6 +104,28 @@ class FormOverviewTests(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertEqual(before[0], "AXM 250mg Tablet")
 
+    def test_other_forms_are_sampled_after_the_top_three(self):
+        tablets = [{"id": 1000 + n, "medicine_name": f"Tab {n}", "dosage_form": "Tablet"}
+                   for n in range(20)]
+        overview = form_overview.form_overview("amoxicillin")
+        mixed = form_overview.add_other_form_samples("amoxicillin", tablets, overview)
+        self.assertEqual(len(mixed), 20)
+        self.assertEqual(mixed[:3], tablets[:3])
+        # One listing of each missing family, largest family first, priced first.
+        self.assertEqual([r["medicine_name"] for r in mixed[3:6]],
+                         ["Amoxil 500mg Injection", "Mox 500 Capsule", "Mox Kid Dry Syrup"])
+        self.assertEqual(mixed[6:], tablets[3:17])
+
+    def test_no_samples_for_form_queries_brands_or_present_forms(self):
+        tablets = [{"id": 1, "medicine_name": "Tab", "dosage_form": "Tablet"}]
+        overview = form_overview.form_overview("amoxicillin")
+        self.assertEqual(form_overview.add_other_form_samples(
+            "amoxicillin injection", tablets, overview), tablets)
+        self.assertEqual(form_overview.add_other_form_samples("Dolo 650", tablets, None), tablets)
+        injection = [{"id": 2, "medicine_name": "Inj", "dosage_form": "Injection"}]
+        mixed = form_overview.add_other_form_samples("amoxicillin", injection, overview)
+        self.assertNotIn("injection", {form_overview.form_family(r["dosage_form"]) for r in mixed[1:]})
+
     def test_form_family_matches_the_page_filter(self):
         self.assertEqual(form_overview.form_family("Infusion"), "injection")
         self.assertEqual(form_overview.form_family("Dry Syrup"), "liquid")

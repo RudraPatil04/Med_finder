@@ -9,7 +9,8 @@ module adds, next to those unchanged results:
 * ``search_generic_by_form(keyword, family)``: the listings of one form family,
   so the page can show them when the person picks that form.
 
-It never changes the ranking of the main search results.
+* ``add_other_form_samples(...)``: one listing of each missing form family,
+  placed after the top three results (their order is unchanged).
 """
 
 import re
@@ -134,3 +135,37 @@ def search_generic_by_form(keyword, family, limit=FORM_RESULT_LIMIT):
         (*params, *wanted),
     )
     return _dedupe_search_records([dict(row) for row in rows])[:limit]
+
+
+def add_other_form_samples(keyword, rows, overview, after=3, max_families=3, limit=20):
+    """Put one listing of each other form family into a salt search's rows.
+
+    A plain salt search ("diclofenac") returns its best 20 matches, which are
+    often all tablets although hundreds of injections exist. For each family in
+    `overview` (largest first) that none of `rows` belongs to, one listing of
+    that family (priced first) is inserted after the first `after` rows, so the
+    top matches keep their order and the first page shows the other forms.
+    The list is cut back to `limit` rows (the tail of the best matches). Rows are returned unchanged when there
+    is no overview or the query asked for a form ("diclofenac injection").
+    """
+    from backend.services.medicine_service import _requested_forms
+
+    if not overview or not rows or _requested_forms(keyword):
+        return rows
+    present = {form_family(row.get("dosage_form")) for row in rows}
+    seen = {row.get("id") for row in rows}
+    samples = []
+    for entry in overview.get("forms") or []:
+        family = entry.get("family")
+        if family in present or len(samples) >= max_families:
+            continue
+        for row in search_generic_by_form(keyword, family) or []:
+            row = dict(row)
+            if row.get("id") not in seen:
+                samples.append(row)
+                seen.add(row.get("id"))
+                break
+    if not samples:
+        return rows
+    mixed = rows[:after] + samples + rows[after:]
+    return mixed[:max(len(rows), limit)]
