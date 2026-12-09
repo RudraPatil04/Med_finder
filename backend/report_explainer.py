@@ -248,11 +248,18 @@ def _conditions_for(topics, terms=None):
     return [scan_conditions.card(k) for k in keys[:3]]
 
 
+def _ai_busy(ai_error):
+    """True when Google was only overloaded or slow (503 / timeout), so a retry soon may work."""
+    return "429" not in ai_error and ("503" in ai_error or "Timeout" in ai_error or "took too long" in ai_error)
+
+
 def _scan_unchecked_message(expected, ai_error=""):
     """What to tell someone whose X-ray or MRI photo could not be checked by the AI."""
     name = "MRI" if expected == "mri" else "X-ray"
     if "429" in ai_error:
         reason = "the free AI service has used up its limit for now"
+    elif _ai_busy(ai_error):
+        reason = "Google's free AI is very busy right now"
     elif not ai_error:
         reason = "the AI did not give a usable answer"
     else:
@@ -290,8 +297,8 @@ def explain(text="", images=None, expected=None):
             if expected in ("xray", "mri"):
                 # A photo of the scan itself has no report text, so local OCR cannot help:
                 # say plainly that the AI check did not run, instead of "no report text".
-                result.update(success=False, kind="scan_unchecked", message=_scan_unchecked_message(
-                    expected, ai_error))
+                result.update(success=False, kind="scan_unchecked", retryable=_ai_busy(ai_error),
+                              message=_scan_unchecked_message(expected, ai_error))
                 return result
         elif checked["kind"] == "scan_image":
             result.update(kind="scan_image", ai_status="ok", image_check=checked,
