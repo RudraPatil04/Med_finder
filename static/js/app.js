@@ -413,6 +413,45 @@
             exampleSearchButtons() + '</div>';
     }
 
+    // A search the server did not answer is retried a few times (a free
+    // cloud instance can take a minute to wake up), so a timeout or a 502 is
+    // never shown as "No medicines found".
+    const SEARCH_RETRY_DELAYS_MS = [3000, 8000, 15000];
+
+    async function fetchSearchJson(url, requestId, countEl) {
+        for (let attempt = 0; ; attempt++) {
+            let response = null;
+            try {
+                response = await fetch(url, { cache: "no-store" });
+            } catch (error) {
+                response = null;
+            }
+            if (response && response.ok) {
+                try {
+                    return { data: await response.json(), failed: false };
+                } catch (error) {
+                    // fall through to a retry
+                }
+            } else if (response && response.status < 500) {
+                return { data: null, failed: false };
+            }
+            if (attempt >= SEARCH_RETRY_DELAYS_MS.length || requestId !== state.searchRequestId) {
+                return { data: null, failed: true };
+            }
+            if (countEl) countEl.textContent = "Server is waking up, trying again…";
+            await new Promise(function (resolve) { setTimeout(resolve, SEARCH_RETRY_DELAYS_MS[attempt]); });
+            if (requestId !== state.searchRequestId) return { data: null, failed: true };
+        }
+    }
+
+    function serverBusyState(query) {
+        return '<div class="empty-state panel surface-only" role="alert"><span class="feature-icon"><span class="icon icon-search"></span></span>' +
+            '<h2>The server did not respond</h2>' +
+            '<p>This is a server problem, not a missing medicine. Wait a few seconds and try again.</p>' +
+            '<div class="example-searches"><button type="button" data-example-query="' + escapeHtml(query) + '">Try "' +
+            escapeHtml(query) + '" again</button></div></div>';
+    }
+
     async function runSearch(query, exact) {
         const container = document.getElementById("searchResults");
         const count = document.getElementById("resultCount");
@@ -428,10 +467,25 @@
         const pagination = document.getElementById("pagination");
         if (pagination) pagination.hidden = true;
         const requestId = ++state.searchRequestId;
-        const data = await fetchJson("/api/search?q=" + encodeURIComponent(query) + (exact ? "&exact=1" : ""));
+        const reply = await fetchSearchJson(
+            "/api/search?q=" + encodeURIComponent(query) + (exact ? "&exact=1" : ""),
+            requestId, count);
         // Ignore older responses when a user types a more specific query quickly.
         if (requestId !== state.searchRequestId) return;
+        const data = reply.data;
         renderSearchCorrection(data && data.corrected_query, query);
+        if (reply.failed) {
+            // The server did not answer (asleep, restarting or overloaded).
+            // That is not "no medicines found": say so and offer a retry.
+            resetSearchResults();
+            state.forms = null;
+            renderFormOverview();
+            renderSearchNotice(null);
+            clearCheaperAlternatives();
+            container.innerHTML = serverBusyState(query);
+            count.textContent = "Server not responding";
+            return;
+        }
         if (!data || !data.success) {
             resetSearchResults();
             state.forms = null;
