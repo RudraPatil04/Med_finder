@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Search Medicines - MED FINDER{% endblock %}
+{% block title %}Search Medicines - Med Finder{% endblock %}
 {% block body_class %}page-hero{% endblock %}
 
 {% block content %}
@@ -21,6 +21,8 @@
             <button type="button" data-view="list" aria-label="List view" aria-pressed="false" title="List view"><span class="icon icon-list"></span></button>
         </div>
     </form>
+
+    {% set demo_id = "demoMedicineResults" %}{% include "_demo_medicines.html" %}
 
     <div class="search-layout">
         <aside class="filters panel surface-only">
@@ -54,6 +56,7 @@
             </div>
             <p class="search-correction" id="searchCorrection" role="status" hidden></p>
             <div class="search-notice" id="searchNotice" role="status" hidden></div>
+            <div class="form-overview" id="formOverview" aria-live="polite" hidden></div>
             <section class="cheaper-panel" id="cheaperAlternatives" hidden></section>
             <div class="medicine-grid" id="searchResults" data-view-mode="grid">
                 <div class="empty-state panel surface-only">

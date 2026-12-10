@@ -201,6 +201,32 @@ class AlternativesSummaryTests(unittest.TestCase):
         self.assertEqual(self.run_js("sortAlternatives(data, 'pack').map(i => i.id)", self.OPTIONS), [2, 3, 1])
         self.assertEqual(self.run_js("data.map(i => i.id)", self.OPTIONS), [2, 1, 3])
 
+    OUTLIER = {"id": 9, "medicine_name": "Too Cheap", "price": 2, "pack_size": "10 tablets",
+               "price_per_unit_value": 0.2, "price_outlier_low": True,
+               "price_note": "Unusually low catalog price: may be old or wrong. Check at the pharmacy."}
+
+    def test_flagged_low_price_sorts_last_and_gets_no_badge(self):
+        items = self.OPTIONS + [self.OUTLIER]
+        self.assertEqual(self.run_js("sortAlternatives(data, 'unit').map(i => i.id)", items), [1, 2, 3, 9])
+        self.assertEqual(self.run_js("sortAlternatives(data, 'pack').map(i => i.id)", items), [2, 3, 1, 9])
+        self.assertEqual(self.run_js("alternativeBadges(data, false)", items),
+                         {"2": ["Cheapest pack"], "1": ["Lowest per unit"]})
+
+    def test_summary_skips_a_flagged_low_price(self):
+        result = self.summary({"success": True, "reference_price_available": True,
+                               "same_composition_options": self.OPTIONS + [self.OUTLIER]})
+        self.assertIn("Lowest per unit is Aclonac", result["text"])
+        self.assertNotIn("Too Cheap", result["text"])
+
+    def test_injection_and_infusion_listing_label(self):
+        self.assertEqual(self.run_js("listingLabel(data)", {"dosage_form": "Injection"}),
+                         "Listed as: Injection (pack price, not per dose)")
+        self.assertEqual(self.run_js("listingLabel(data)", {"dosage_form": "Infusion"}),
+                         "Listed as: Infusion (pack price, not per dose)")
+        self.assertEqual(self.run_js("listingLabel(data)", {"form": "Injection"}),
+                         "Listed as: Injection (pack price, not per dose)")
+        self.assertEqual(self.run_js("listingLabel(data)", {"dosage_form": "Tablet"}), "")
+
 
 class DetailSummaryScriptTests(unittest.TestCase):
     def setUp(self):

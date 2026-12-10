@@ -1,0 +1,52 @@
+{# Checked medicines: each was searched on the live catalog and its top result
+   has same-ingredient, same-strength, same-form products to compare (Dec 2026).
+   Choosing one runs the normal search; nothing here changes matching or prices.
+   Plain saline / dextrose bottles are left out: the catalog records no
+   composition for them, so no comparison can be shown. Ciprobid tablets are
+   left out until their ingredient label is fixed in the database. #}
+{% set demo_groups = [
+    ("Tablets and capsules", [
+        ("Dolo 650", "Dolo 650 (paracetamol)"),
+        ("Pan 40", "Pan 40 (pantoprazole)"),
+        ("Azithral 500", "Azithral 500 (azithromycin)"),
+        ("Augmentin 625 Duo", "Augmentin 625 Duo (amoxicillin + clavulanic acid)"),
+        ("Voveran 50 GE", "Voveran 50 (diclofenac)"),
+        ("Ondem 4", "Ondem 4 (ondansetron)"),
+        ("Telma 40", "Telma 40 (telmisartan)"),
+        ("Amlong 5", "Amlong 5 (amlodipine)"),
+        ("Cetzine 10", "Cetzine 10 (cetirizine)"),
+        ("Allegra 120", "Allegra 120 (fexofenadine)"),
+        ("Glycomet 500", "Glycomet 500 (metformin)"),
+        ("Omez 20", "Omez 20 capsule (omeprazole)"),
+    ]),
+    ("Injections", [
+        ("Monocef 1g injection", "Monocef 1 g injection (ceftriaxone)"),
+        ("Dynapar AQ 75 injection", "Dynapar AQ 75 injection (diclofenac)"),
+        ("Voveran AQ 75 injection", "Voveran AQ 75 injection (diclofenac)"),
+        ("Zofer 4mg injection", "Zofer 4 mg injection (ondansetron)"),
+        ("Pan IV 40 injection", "Pan IV 40 injection (pantoprazole)"),
+        ("Azithral 500 injection", "Azithral 500 injection (azithromycin)"),
+        ("Meroplan 1g injection", "Meroplan 1 g injection (meropenem)"),
+        ("Mikacin 500 injection", "Mikacin 500 injection (amikacin)"),
+    ]),
+    ("IV infusion bottles", [
+        ("Oflochem 200 infusion", "Oflochem 200 infusion (ofloxacin)"),
+        ("Levoflox 500 infusion", "Levoflox 500 infusion (levofloxacin)"),
+        ("Monizole 500 infusion", "Monizole 500 infusion (metronidazole)"),
+        ("Paracip 1000mg injection", "Paracip 1000 mg IV (paracetamol)"),
+    ]),
+] %}
+<form class="demo-picker" action="/search" method="get" data-demo-picker>
+    <label class="try-label" for="{{ demo_id|default('demoMedicine') }}">Checked medicines:</label>
+    <select id="{{ demo_id|default('demoMedicine') }}" name="q" required>
+        <option value="" disabled selected>Choose a medicine to see cheaper same-ingredient options</option>
+        {% for group, items in demo_groups %}
+        <optgroup label="{{ group }} ({{ items|length }})">
+            {% for query, label in items %}
+            <option value="{{ query }}">{{ label }}</option>
+            {% endfor %}
+        </optgroup>
+        {% endfor %}
+    </select>
+    <button class="pf-btn" type="submit">Show</button>
+</form>

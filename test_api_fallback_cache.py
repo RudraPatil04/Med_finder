@@ -480,13 +480,108 @@ class RxNormFallbackCacheTests(unittest.TestCase):
         names = [item["medicine_name"] for item in get_substitutes(target)["same_composition_options"]]
         self.assertEqual(names, ["Right Telmi H Tablet"])
 
-    def test_injectable_reference_is_not_compared(self):
+    def test_injectable_reference_is_compared_by_listed_pack_price(self):
+        # The catalog records no pack size for almost every injection.
         target = self._add_medicine(
-            "Amoxicillin 500mg Injection", "Amoxicillin (500mg)", form="Injection", pack="1 vial",
+            "Ceftri 1000mg Injection", "Ceftriaxone (1000mg)", price=60, form="Injection",
+            pack=None, strength="1000mg",
         )
+        self._add_medicine("Cheap Ceftri 1000mg Injection", "Ceftriaxone (1000mg)", price=40,
+                           form="Injection", pack=None, strength="1000mg")
+        self._add_medicine("Dear Ceftri 1000mg Injection", "Ceftriaxone (1000mg)", price=90,
+                           form="Injection", pack=None, strength="1000mg")
+        self._add_medicine("Other Ceftri 500mg Injection", "Ceftriaxone (500mg)", price=20,
+                           form="Injection", pack=None, strength="500mg")
+        self._add_medicine("Ceftri 1000mg Tablet", "Ceftriaxone (1000mg)", price=5,
+                           form="Tablet", pack="10 tablets", strength="1000mg")
+
+        result = get_substitutes(target)
+        self.assertNotEqual(result["comparison_status"], "restricted_class")
+        self.assertTrue(result["injectable"])
+        self.assertIn("doctor or nurse", result["injectable_note"])
+        options = result["same_composition_options"]
+        self.assertEqual([item["medicine_name"] for item in options],
+                         ["Cheap Ceftri 1000mg Injection", "Dear Ceftri 1000mg Injection"])
+        self.assertTrue(options[0]["listed_price_lower"])
+        self.assertNotIn("listed_price_lower", options[1])
+        for item in options:
+            # No pack size, so no saving percentage of any kind.
+            self.assertNotIn("estimated_savings_percent", item)
+            self.assertNotIn("savings_percent", item)
+            self.assertEqual(item["price_basis"], "listed pack price, pack size not recorded")
+        self.assertEqual(result["same_composition_alternatives"], [])
+
+    def test_injection_with_a_bogus_pack_is_ranked_by_its_pack_price(self):
+        # "Pack 40 Injection" carries pack "40 units" (read from "40mg"); a per-unit
+        # price from it (Rs 1.15) must not rank it ahead of cheaper vials.
+        kwargs = {"form": "Injection", "strength": "40mg"}
+        target = self._add_medicine("Panto IV Injection", "Pantoprazole (40mg)", price=53, pack=None, **kwargs)
+        self._add_medicine("Pack 40 Injection", "Pantoprazole (40mg)", price=46, pack="40 units", **kwargs)
+        self._add_medicine("Cheap Panto Injection", "Pantoprazole (40mg)", price=16, pack=None, **kwargs)
+        options = get_substitutes(target)["same_composition_options"]
+        self.assertEqual([item["medicine_name"] for item in options],
+                         ["Cheap Panto Injection", "Pack 40 Injection"])
+        self.assertEqual(options[1]["price_basis"], "listed pack price")
+        self.assertNotIn("price_per_unit_value", options[1])
+
+    def test_implausibly_low_catalog_price_is_flagged_and_listed_last(self):
+        kwargs = {"form": "Tablet", "pack": "10 tablets", "strength": "500mg"}
+        target = self._add_medicine("Azi 500 Tablet", "Azithromycin (500mg)", price=300, **kwargs)
+        for index, price in enumerate([150, 160, 170, 180, 190, 200]):
+            self._add_medicine("Azi Brand %d 500mg Tablet" % index, "Azithromycin (500mg)", price=price, **kwargs)
+        self._add_medicine("Too Cheap Azi 500mg Tablet", "Azithromycin (500mg)", price=10, **kwargs)
+        options = get_substitutes(target, limit=20)["same_composition_options"]
+        self.assertEqual(options[-1]["medicine_name"], "Too Cheap Azi 500mg Tablet")
+        flagged = options[-1]
+        self.assertTrue(flagged["price_outlier_low"])
+        self.assertIn("Check at the pharmacy", flagged["price_note"])
+        self.assertNotIn("estimated_savings_percent", flagged)
+        for item in options[:-1]:
+            self.assertNotIn("price_outlier_low", item)
+            self.assertGreater(item["estimated_savings_percent"], 0)
+
+    def test_small_groups_are_not_judged_for_price(self):
+        kwargs = {"form": "Tablet", "pack": "10 tablets", "strength": "500mg"}
+        target = self._add_medicine("Azi 500 Tablet", "Azithromycin (500mg)", price=300, **kwargs)
+        self._add_medicine("Azi Brand 500mg Tablet", "Azithromycin (500mg)", price=150, **kwargs)
+        self._add_medicine("Cheap Azi 500mg Tablet", "Azithromycin (500mg)", price=10, **kwargs)
+        options = get_substitutes(target)["same_composition_options"]
+        self.assertEqual(options[0]["medicine_name"], "Cheap Azi 500mg Tablet")
+        self.assertNotIn("price_outlier_low", options[0])
+
+    def test_lb_products_match_only_other_lb_products(self):
+        # The catalog dropped "Lactobacillus (60Million spores)" from many "LB" rows.
+        kwargs = {"form": "Tablet", "pack": "10 tablets", "strength": "500mg"}
+        composition = "Amoxycillin (500mg) + Clavulanic Acid (125mg)"
+        plain = self._add_medicine("Clav 625 Tablet", composition, price=200, **kwargs)
+        self._add_medicine("Other Clav 625 Tablet", composition, price=100, **kwargs)
+        lb = self._add_medicine("Clav LB 625 Tablet", composition, price=90, **kwargs)
+        self._add_medicine("Other Clav LB Tablet", composition, price=80, **kwargs)
+        plain_names = [item["medicine_name"] for item in get_substitutes(plain)["same_composition_options"]]
+        self.assertEqual(plain_names, ["Other Clav 625 Tablet"])
+        lb_names = [item["medicine_name"] for item in get_substitutes(lb)["same_composition_options"]]
+        self.assertEqual(lb_names, ["Other Clav LB Tablet"])
+
+    def test_inhaler_reference_is_still_not_compared(self):
+        target = self._add_medicine("Salbu 100mcg Inhaler", "Salbutamol (100mcg)", form="Inhaler",
+                                    pack="200 doses", strength="100mcg")
+        self._add_medicine("Cheap Salbu 100mcg Inhaler", "Salbutamol (100mcg)", price=10,
+                           form="Inhaler", pack="200 doses", strength="100mcg")
         result = get_substitutes(target)
         self.assertEqual(result["comparison_status"], "restricted_class")
-        self.assertIn("injectable", result["restricted_class_reason"])
+        self.assertIn("inhaled", result["restricted_class_reason"])
+        self.assertEqual(result["same_composition_options"], [])
+
+    def test_injection_stays_restricted_outside_the_medicine_page(self):
+        from backend.medicine_data import restricted_reason
+        injection = {"dosage_form": "Injection", "medicine_name": "Ceftri 1000mg Injection"}
+        self.assertIn("injectable", restricted_reason(injection, ["ceftriaxone"]))
+        self.assertIsNone(restricted_reason(injection, ["ceftriaxone"], allow_injectable=True))
+        infusion = {"dosage_form": "Infusion", "medicine_name": "Levo 500mg Infusion"}
+        self.assertIsNone(restricted_reason(infusion, ["levofloxacin"], allow_injectable=True))
+        # Narrow-therapeutic-index injections stay blocked on the medicine page too.
+        self.assertIn("narrow therapeutic index",
+                      restricted_reason(injection, ["phenytoin"], allow_injectable=True))
 
     def test_modified_release_candidate_is_excluded_without_a_release_column(self):
         target = self._add_medicine("Plain Amoxicillin 500mg Capsule", "Amoxicillin (500mg)")

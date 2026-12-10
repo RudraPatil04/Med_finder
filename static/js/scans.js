@@ -212,6 +212,7 @@
         var html = urgentBlock(data);
         if (data.offline_message) {
             html += '<p class="report-offline"><span class="icon icon-info" aria-hidden="true"></span>' + esc(data.offline_message) + "</p>";
+            html += aiErrorBlock(data);
         }
         html += aiBlock(data.ai);
         var topics = topicsBlock(data.topics);
@@ -230,6 +231,12 @@
         result.hidden = false;
     }
 
+    function aiErrorBlock(data) {
+        // Google's own reason for an AI failure (key names only, never key values), for whoever runs the site.
+        return data && data.ai_error ? '<details class="ai-error-detail"><summary>Technical detail</summary><p><small>' +
+            esc(data.ai_error) + "</small></p></details>" : "";
+    }
+
     function showMessage(message, photo) {
         result.hidden = false;
         // Keep the uploaded photo in view next to the message, so an upload never looks lost.
@@ -239,10 +246,11 @@
         announce(message);
     }
 
-    function send(body, button, busyText, idleText) {
+    function send(body, button, busyText, idleText, isRetry) {
         button.disabled = true;
         button.lastChild.textContent = busyText;
         announce(busyText);
+        var retrying = false;
         return fetch("/api/scan-report", { method: "POST", body: body })
             .then(function (response) {
                 if (response.status === 413) {
@@ -251,11 +259,31 @@
                 return response.json();
             })
             .then(function (data) {
+                if (!data.success && data.retryable && !isRetry) {
+                    // Google's free AI was only busy or slow: try once more by itself before giving up.
+                    retrying = true;
+                    return send(body, button, "Google's AI is busy, trying once more…", idleText, true);
+                }
                 if (!data.success) {
                     showMessage(data.message || "The file could not be read.", currentPreview);
+                    result.innerHTML += aiErrorBlock(data);
                     if (currentPreview) result.scrollIntoView({ behavior: "smooth", block: "start" });
                     if (data.scanner_url) {
                         result.innerHTML += '<p><a class="pf-btn outline small" href="' + safeUrl(data.scanner_url) + '">Open the prescription scanner</a></p>';
+                    }
+                    if (data.kind === "scan_unchecked") {
+                        // Added as a node (not innerHTML) so its click handler survives.
+                        var again = document.createElement("button");
+                        again.type = "button";
+                        again.className = "pf-btn outline small";
+                        again.textContent = "Try again";
+                        again.addEventListener("click", function () {
+                            again.disabled = true;
+                            send(body, button, "Reading… (can take 20 seconds)", idleText, true);
+                        });
+                        var row = document.createElement("p");
+                        row.appendChild(again);
+                        result.appendChild(row);
                     }
                     return;
                 }
@@ -265,6 +293,7 @@
             })
             .catch(function () { showMessage("The checker could not be reached. Check that Med Finder is running and try again."); })
             .then(function () {
+                if (retrying) return;
                 button.disabled = false;
                 button.lastChild.textContent = idleText;
             });

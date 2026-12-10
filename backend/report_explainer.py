@@ -101,7 +101,7 @@ def _post(parts, deadline, system_prompt=None):
                     return text
                 failures.append(f"{model}: empty answer")
                 continue
-            failures.append(f"{model}: {response.status_code}")
+            failures.append(f"{name} {model}: {response.status_code} {_google_message(response)}".strip())
             if response.status_code == 429:
                 quota_hit = True
             if response.status_code not in ocr_service.GEMINI_RETRY_NEXT_MODEL:
@@ -109,6 +109,23 @@ def _post(parts, deadline, system_prompt=None):
         if quota_hit:
             ocr_service._gemini_rest_until[name] = time.monotonic() + ocr_service.GEMINI_KEY_COOLDOWN_SECONDS
     raise RuntimeError("Gemini returned no answer (" + "; ".join(failures or ["no key"]) + ")")
+
+
+_KEY_PATTERN = re.compile(r"AIza[0-9A-Za-z_\-]{10,}")
+
+
+def _google_message(response):
+    """Google's short error text (never contains the key; masked anyway to be safe)."""
+    try:
+        detail = (response.json().get("error") or {}).get("message", "")
+    except Exception:
+        detail = response.text[:200]
+    return _KEY_PATTERN.sub("[key]", " ".join(str(detail or "").split()))[:160]
+
+
+def safe_error(error):
+    """The AI failure reason to show on the page: Google's own words, never a key."""
+    return _KEY_PATTERN.sub("[key]", " ".join(str(error or "").split()))[:600]
 
 
 def _clean(value, limit):
@@ -231,11 +248,18 @@ def _conditions_for(topics, terms=None):
     return [scan_conditions.card(k) for k in keys[:3]]
 
 
+def _ai_busy(ai_error):
+    """True when Google was only overloaded or slow (503 / timeout), so a retry soon may work."""
+    return "429" not in ai_error and ("503" in ai_error or "Timeout" in ai_error or "took too long" in ai_error)
+
+
 def _scan_unchecked_message(expected, ai_error=""):
     """What to tell someone whose X-ray or MRI photo could not be checked by the AI."""
     name = "MRI" if expected == "mri" else "X-ray"
     if "429" in ai_error:
         reason = "the free AI service has used up its limit for now"
+    elif _ai_busy(ai_error):
+        reason = "Google's free AI is very busy right now"
     elif not ai_error:
         reason = "the AI did not give a usable answer"
     else:
@@ -264,16 +288,17 @@ def explain(text="", images=None, expected=None):
         try:
             checked = scan_image.parse(_post(parts, deadline, scan_image.prompt(expected)), expected)
         except Exception as error:
-            print(f"Scan image check: AI unavailable ({error})")
-            ai_error = str(error)
+            ai_error = safe_error(error)
+            print(f"Scan image check: AI unavailable ({ai_error})")
             checked = None
         if checked is None:
             result["ai_status"] = "unavailable"
+            result["ai_error"] = ai_error or "the AI answer could not be read"
             if expected in ("xray", "mri"):
                 # A photo of the scan itself has no report text, so local OCR cannot help:
                 # say plainly that the AI check did not run, instead of "no report text".
-                result.update(success=False, kind="scan_unchecked", message=_scan_unchecked_message(
-                    expected, ai_error))
+                result.update(success=False, kind="scan_unchecked", retryable=_ai_busy(ai_error),
+                              message=_scan_unchecked_message(expected, ai_error))
                 return result
         elif checked["kind"] == "scan_image":
             result.update(kind="scan_image", ai_status="ok", image_check=checked,
@@ -335,7 +360,8 @@ def explain(text="", images=None, expected=None):
         try:
             answer = parse_ai_answer(_post([{"text": "Report text:\n" + text}], deadline))
         except Exception as error:
-            print(f"Report explainer: AI unavailable ({error})")
+            result["ai_error"] = safe_error(error)
+            print(f"Report explainer: AI unavailable ({result['ai_error']})")
             answer = None
         if answer is None:
             result["ai_status"] = "unavailable"

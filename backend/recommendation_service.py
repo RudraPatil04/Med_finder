@@ -8,6 +8,7 @@ from backend.medicine_data import (
     is_modified_release,
     normalize_dosage_form,
     normalize_medication_text,
+    is_injectable,
     restricted_reason,
 )
 from backend.services.drug_catalog_service import enrich_medicine_composition
@@ -19,6 +20,17 @@ PRICE_MAX_AGE_DAYS = 30
 # usable for a year instead of the 30-day window applied to scraped listings.
 REFERENCE_PRICE_MAX_AGE_DAYS = 400
 MARKET_JURISDICTION = "IN"
+INJECTABLE_NOTE = (
+    "Injections and infusions are given by a doctor or nurse. Products with the same recorded "
+    "ingredients and strength are listed for price information only; which product to use is "
+    "the prescriber's decision. The catalog does not record pack sizes for most injections, so "
+    "prices are compared per listed pack and no saving percentage is claimed."
+)
+# A catalog price below a sixth of its same-composition group's median (or half
+# the Jan Aushadhi list price) is treated as implausible; see _mark_implausible_prices.
+PLAUSIBLE_PRICE_MEDIAN_RATIO = 6
+PLAUSIBLE_PRICE_MIN_GROUP = 5
+PRICE_OUTLIER_NOTE = "Unusually low catalog price: may be old or wrong. Check at the pharmacy."
 PACK_QUANTITY = re.compile(r"(\d+)\s*(tablets?|capsules?|softgels?|ml|sachets?|units?)\b", re.I)
 
 
@@ -142,6 +154,13 @@ def _dedupe_catalog_rows(items):
     return list(by_listing.values())
 
 
+_PROBIOTIC_MARK = re.compile(r"\bLB\b", re.I)
+
+
+def _probiotic_mark(name):
+    return bool(_PROBIOTIC_MARK.search(str(name or "")))
+
+
 def _candidate_rows(medicine, signature, target_id, require_release_match=False,
                     require_pack_match=True):
     if not signature:
@@ -190,6 +209,11 @@ def _candidate_rows(medicine, signature, target_id, require_release_match=False,
             continue
         # A dispersible, mouth-dissolving or vaginal tablet is not a plain tablet.
         if form_variant(item.get("medicine_name")) != form_variant(medicine.get("medicine_name")):
+            continue
+        # "LB" products add lactic acid bacillus, which the catalog build often dropped
+        # (its amount is in spores, not mg), so "Leclav LB" can read as plain
+        # amoxicillin-clavulanate. The mark has to agree on both sides.
+        if _probiotic_mark(item.get("medicine_name")) != _probiotic_mark(medicine.get("medicine_name")):
             continue
         # A modified-release product whose release column is empty would otherwise
         # pass as a plain immediate-release equivalent, so the name is checked too.
@@ -296,6 +320,43 @@ def _reference_price_options(medicine, signature, limit=5):
     return options, len(rows)
 
 
+def _comparison_value(item):
+    return item.get("price_per_unit_value") or float(item.get("price") or 0)
+
+
+def _mark_implausible_prices(options, reference_price_options, injectable):
+    """Flag catalog prices far below the rest of the same-composition group.
+
+    The catalog holds old prices, and a few are clearly wrong (meropenem 1 g at
+    Rs 15, amoxicillin-clavulanate 625 at Rs 0.60 a tablet). Sorted cheapest
+    first, those rows would top the list with a huge "Est. save" badge. A row
+    priced below a sixth of the group median, or below half the Jan Aushadhi
+    list price when one exists, keeps its place in the list but loses any saving
+    badge, is labelled, and is sorted after the plausible rows. Nothing is hidden.
+    """
+    values = sorted(v for v in (_comparison_value(item) for item in options) if v > 0)
+    if len(values) < PLAUSIBLE_PRICE_MIN_GROUP:
+        return
+    middle = len(values) // 2
+    median = values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
+    floor = median / PLAUSIBLE_PRICE_MEDIAN_RATIO
+    list_prices = [
+        float(option.get("price") if injectable else option.get("price_per_unit") or 0)
+        for option in reference_price_options or []
+    ]
+    list_prices = [price for price in list_prices if price > 0]
+    if list_prices:
+        floor = min(floor, min(list_prices) / 2)
+    for item in options:
+        value = _comparison_value(item)
+        if 0 < value < floor:
+            item["price_outlier_low"] = True
+            item["price_note"] = PRICE_OUTLIER_NOTE
+            for key in ("estimated_savings_amount", "estimated_savings_percent",
+                        "estimated_savings_basis", "listed_price_lower"):
+                item.pop(key, None)
+
+
 def get_substitutes(medicine_id, limit=5):
     """Return verified alternatives plus cheaper same-composition catalog options.
 
@@ -329,8 +390,11 @@ def get_substitutes(medicine_id, limit=5):
     matchable = potential_matchable and bool(medicine.get("release_type"))
     # Modified-release products, supervised forms and narrow-therapeutic-index
     # ingredients are not offered as cheaper interchangeable options at all.
-    blocked_reason = restricted_reason(medicine, [name for name, _ in signature])
+    blocked_reason = restricted_reason(medicine, [name for name, _ in signature], allow_injectable=True)
     blocked = blocked_reason is not None
+    # Injections and infusions are compared like other forms, but they are given by a
+    # doctor or nurse, and the catalog records no pack size for almost all of them.
+    injectable = is_injectable(medicine)
 
     reference_price_options, reference_price_option_count = (
         ([], 0) if blocked
@@ -377,8 +441,26 @@ def get_substitutes(medicine_id, limit=5):
             if str(item.get("release_type") or "").casefold() != reference_release:
                 continue
             candidate_unit = _price_per_unit(price, item.get("pack_size"))
-            if not candidate_unit:
+            # Injections whose reference has no pack size are all compared by listed pack
+            # price, even when a candidate records one: a few injection rows carry a bogus
+            # pack ("40 units" read from "40mg"), and a per-unit figure from it would rank
+            # that row first against pack prices.
+            injection_pack_mode = injectable and not reference_unit
+            if not candidate_unit or injection_pack_mode:
                 # A price without a pack size cannot be normalized per unit or pack.
+                # Injections are the exception: listed by their pack price, labelled as
+                # such, and never given a saving percentage.
+                if not injection_pack_mode:
+                    continue
+                item["price_is_current"] = _fresh_price(item.get("price_checked_at"))
+                item["match_classification"] = "Same active ingredients and strength - not verified as interchangeable"
+                item["price_basis"] = (
+                    "listed pack price" if item.get("pack_size")
+                    else "listed pack price, pack size not recorded"
+                )
+                if reference_has_price and price < float(medicine.get("price") or 0):
+                    item["listed_price_lower"] = True
+                catalog_options.append(item)
                 continue
             item["price_per_unit_value"] = round(candidate_unit[0], 4)
             item["price_is_current"] = _fresh_price(item.get("price_checked_at"))
@@ -429,9 +511,11 @@ def get_substitutes(medicine_id, limit=5):
                 float(item.get("price") or 0),
             ),
         )
+        _mark_implausible_prices(catalog_options, reference_price_options, injectable)
         catalog_options = sorted(
             _dedupe_catalog_rows(catalog_options),
             key=lambda item: (
+                bool(item.get("price_outlier_low")),
                 item.get("price_per_unit_value") or float(item.get("price") or 0),
                 float(item.get("price") or 0),
             ),
@@ -574,5 +658,7 @@ def get_substitutes(medicine_id, limit=5):
         "substitutes": confirmed,
         "comparison_status": status,
         "restricted_class_reason": blocked_reason,
+        "injectable": injectable,
+        "injectable_note": INJECTABLE_NOTE if injectable and not blocked else None,
         "message": message,
     }

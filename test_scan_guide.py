@@ -251,6 +251,37 @@ class ScanImageTests(unittest.TestCase):
         self.assertIn("MRI photo was received", result["message"])
         self.assertIn("could not be reached", result["message"])
 
+    def test_xray_photo_when_google_is_busy_is_marked_retryable(self):
+        busy = mock.Mock(status_code=503)
+        busy.json.return_value = {"error": {"message": "This model is currently experiencing high demand."}}
+        with mock.patch("requests.post", return_value=busy), \
+                mock.patch.object(report_explainer, "_local_ocr") as ocr:
+            result = report_explainer.explain("", [self.image], "xray")
+        ocr.assert_not_called()
+        self.assertEqual(result["kind"], "scan_unchecked")
+        self.assertTrue(result["retryable"])
+        self.assertIn("very busy", result["message"])
+
+    def test_quota_used_up_is_not_retried(self):
+        with mock.patch("requests.post", return_value=mock.Mock(status_code=429)), \
+                mock.patch.object(report_explainer, "_local_ocr"):
+            result = report_explainer.explain("", [self.image], "xray")
+        self.assertFalse(result["retryable"])
+
+    def test_ai_failure_reason_is_returned_without_key_values(self):
+        failed = mock.Mock(status_code=400)
+        failed.json.return_value = {"error": {"message": "API key not valid: AIzaSyFAKEFAKEFAKEFAKE123"}}
+        with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "AIzaSyFAKEFAKEFAKEFAKE123",
+                                            "GEMINI_API_KEY_2": "AIzaSySECONDFAKEKEY4567"}), \
+                mock.patch("requests.post", return_value=failed), \
+                mock.patch.object(report_explainer, "_local_ocr", return_value=""):
+            result = report_explainer.explain("", [self.image], None)
+        self.assertEqual(result["ai_status"], "unavailable")
+        self.assertIn("GEMINI_API_KEY_2", result["ai_error"])
+        self.assertIn("API key not valid", result["ai_error"])
+        self.assertNotIn("AIza", result["ai_error"])
+        self.assertNotIn("FAKE", result["ai_error"])
+
     def test_report_box_photo_still_falls_back_to_local_ocr(self):
         with mock.patch("requests.post", return_value=mock.Mock(status_code=429)), \
                 mock.patch.object(report_explainer, "_local_ocr", return_value="") as ocr:

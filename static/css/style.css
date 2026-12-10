@@ -2661,6 +2661,17 @@ input[type="range"] {
     overflow-wrap: anywhere;
 }
 
+.cheaper-copy .form-chip {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--primary);
+    background: rgba(15, 118, 110, 0.1);
+}
+
 .cheaper-copy small {
     display: block;
     margin-top: 3px;
@@ -3376,4 +3387,50 @@ button,
     border-left-color: #fff;
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
+}
+
+/* "Listed as: Injection (pack price, not per dose)" and the low-price warning
+   on alternative cards and the medicine page. */
+.listing-label {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+.cheaper-copy small.listing-label {
+    color: var(--primary);
+}
+
+.price-outlier-note,
+.cheaper-copy small.price-outlier-note {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #92400e;
+}
+
+/* Available forms strip for salt searches ("amoxicillin"): one chip per form. */
+.form-overview {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: #fff;
+}
+.form-overview-title { margin: 0; font-size: 14px; }
+.form-overview .form-chips { margin-top: 8px; }
+.form-overview .form-count {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(15, 76, 92, 0.1);
+    font-weight: 700;
+}
+.form-overview button.active .form-count { background: rgba(255, 255, 255, 0.25); }
+.form-overview-note { margin: 8px 0 0; font-size: 13px; color: var(--muted, #475569); }
+@media (max-width: 640px) {
+    .form-overview { padding: 12px; }
+    .form-overview .form-chips { gap: 6px; }
 }

@@ -87,8 +87,9 @@ CASES = [
     ("Montair LC Kid Tablet DT", "form variant", "compare", []),
     ("Emeset 4 ODT Tablet", "form variant", "compare", []),
     ("CANDID-V 100 MG TABLET", "form variant", "compare", []),
-    # --- must be blocked: injection, inhaler, modified release, NTI ---
-    ("Monocef 1 g Injection", "restricted", "restricted", []),
+    # --- injections: compared since 2026-12-08 (listed by pack price, no pack sizes recorded) ---
+    ("Monocef 1 g Injection", "injection", "compare", ["oframax", "intacef"]),
+    # --- must be blocked: inhaler, modified release, NTI ---
     ("ASTHAlin 100mcg Inhaler", "restricted", "restricted", []),
     ("Glycomet 500 SR Tablet", "restricted", "restricted", []),
     ("Pan-D Capsule PR", "restricted", "restricted", []),
@@ -161,6 +162,9 @@ def parse_composition(text, strip_salts=False):
     return tuple(sorted(parts)) or None
 
 
+LB_MARK = re.compile(r"\bLB\b", re.I)
+
+
 def form_variant(name):
     for pattern, label in FORM_VARIANTS:
         if pattern.search(str(name or "")):
@@ -181,6 +185,8 @@ def judge(ref, cand):
     if bool(RELEASE_MARK.search(ref["medicine_name"] or "")) != bool(RELEASE_MARK.search(cand.get("medicine_name") or "")) \
             or (ref.get("release_type") or "") != (cand.get("release_type") or ""):
         return "wrong", "release type differs"
+    if bool(LB_MARK.search(ref["medicine_name"] or "")) != bool(LB_MARK.search(cand.get("medicine_name") or "")):
+        return "wrong", "LB (lactic acid bacillus) product vs plain product"
     if strict_ref == strict_cand:
         return "correct", ""
     loose_ref, loose_cand = parse_composition(ref["composition"], True), parse_composition(cand.get("composition"), True)
@@ -221,6 +227,11 @@ def catalog_truth(ref):
         if RELEASE_MARK.search(row["medicine_name"] or ""):
             continue
         if (row.get("release_type") or "") != (ref.get("release_type") or ""):
+            continue
+        # "LB" products add lactic acid bacillus, which the catalog build dropped
+        # (1,768 of 1,799 LB names list it in the source dataset, checked 2026-12-08),
+        # so an LB row and a plain row are not the same composition.
+        if bool(LB_MARK.search(row["medicine_name"] or "")) != bool(LB_MARK.search(ref["medicine_name"] or "")):
             continue
         truth.append(row)
     return truth

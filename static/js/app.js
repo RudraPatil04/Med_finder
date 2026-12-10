@@ -11,6 +11,9 @@
         page: 1,
         pageSize: 12,
         query: "",
+        searchRows: [],
+        forms: null,
+        formView: "All",
         searchRequestId: 0
     };
 
@@ -18,6 +21,7 @@
     document.addEventListener("DOMContentLoaded", function () {
         setupNavigation();
         setupGlobalSearch();
+        setupDemoPicker();
         setupFaq();
         setupHomeMedicines();
         setupSearchPage();
@@ -44,6 +48,22 @@
         toggle.addEventListener("click", function () {
             const open = nav.classList.toggle("open");
             toggle.setAttribute("aria-expanded", String(open));
+        });
+    }
+
+    // Checked-medicines dropdown: choosing one opens its search right away.
+    // The form also works without this (Show button, plain GET /search?q=).
+    function setupDemoPicker() {
+        document.querySelectorAll("[data-demo-picker]").forEach(function (form) {
+            const select = form.querySelector("select[name='q']");
+            if (!select) return;
+            const current = new URLSearchParams(window.location.search).get("q");
+            if (current && Array.prototype.some.call(select.options, function (o) { return o.value === current; })) {
+                select.value = current;
+            }
+            select.addEventListener("change", function () {
+                if (select.value) form.submit();
+            });
         });
     }
 
@@ -297,11 +317,27 @@
         document.getElementById("categoryFilters").addEventListener("click", function (event) {
             const button = event.target.closest("button");
             if (!button) return;
-            state.category = button.dataset.category || "All";
+            const category = button.dataset.category || "All";
+            // Salt searches: load that form's listings instead of filtering
+            // the 20 best matches (which are mostly one form).
+            if (state.forms && (category === "All" ? state.formView && state.formView !== "All" : formCount(category))) {
+                showFormListings(category);
+                return;
+            }
+            state.category = category;
             this.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
             button.classList.add("active");
             filterResults();
         });
+
+        const formOverview = document.getElementById("formOverview");
+        if (formOverview) {
+            formOverview.addEventListener("click", function (event) {
+                const button = event.target.closest("[data-form-family]");
+                if (!button) return;
+                showFormListings(button.getAttribute("data-form-family"));
+            });
+        }
 
         const maxPrice = document.getElementById("maxPrice");
         const maxPriceLabel = document.getElementById("maxPriceLabel");
@@ -394,6 +430,45 @@
             exampleSearchButtons() + '</div>';
     }
 
+    // A search the server did not answer is retried a few times (a free
+    // cloud instance can take a minute to wake up), so a timeout or a 502 is
+    // never shown as "No medicines found".
+    const SEARCH_RETRY_DELAYS_MS = [3000, 8000, 15000];
+
+    async function fetchSearchJson(url, requestId, countEl) {
+        for (let attempt = 0; ; attempt++) {
+            let response = null;
+            try {
+                response = await fetch(url, { cache: "no-store" });
+            } catch (error) {
+                response = null;
+            }
+            if (response && response.ok) {
+                try {
+                    return { data: await response.json(), failed: false };
+                } catch (error) {
+                    // fall through to a retry
+                }
+            } else if (response && response.status < 500) {
+                return { data: null, failed: false };
+            }
+            if (attempt >= SEARCH_RETRY_DELAYS_MS.length || requestId !== state.searchRequestId) {
+                return { data: null, failed: true };
+            }
+            if (countEl) countEl.textContent = "Server is waking up, trying again…";
+            await new Promise(function (resolve) { setTimeout(resolve, SEARCH_RETRY_DELAYS_MS[attempt]); });
+            if (requestId !== state.searchRequestId) return { data: null, failed: true };
+        }
+    }
+
+    function serverBusyState(query) {
+        return '<div class="empty-state panel surface-only" role="alert"><span class="feature-icon"><span class="icon icon-search"></span></span>' +
+            '<h2>The server did not respond</h2>' +
+            '<p>This is a server problem, not a missing medicine. Wait a few seconds and try again.</p>' +
+            '<div class="example-searches"><button type="button" data-example-query="' + escapeHtml(query) + '">Try "' +
+            escapeHtml(query) + '" again</button></div></div>';
+    }
+
     async function runSearch(query, exact) {
         const container = document.getElementById("searchResults");
         const count = document.getElementById("resultCount");
@@ -403,17 +478,35 @@
         }
 
         state.query = query;
+        state.formView = "All";
         container.innerHTML = skeletonCards(6);
         count.textContent = "Searching…";
         const pagination = document.getElementById("pagination");
         if (pagination) pagination.hidden = true;
         const requestId = ++state.searchRequestId;
-        const data = await fetchJson("/api/search?q=" + encodeURIComponent(query) + (exact ? "&exact=1" : ""));
+        const reply = await fetchSearchJson(
+            "/api/search?q=" + encodeURIComponent(query) + (exact ? "&exact=1" : ""),
+            requestId, count);
         // Ignore older responses when a user types a more specific query quickly.
         if (requestId !== state.searchRequestId) return;
+        const data = reply.data;
         renderSearchCorrection(data && data.corrected_query, query);
+        if (reply.failed) {
+            // The server did not answer (asleep, restarting or overloaded).
+            // That is not "no medicines found": say so and offer a retry.
+            resetSearchResults();
+            state.forms = null;
+            renderFormOverview();
+            renderSearchNotice(null);
+            clearCheaperAlternatives();
+            container.innerHTML = serverBusyState(query);
+            count.textContent = "Server not responding";
+            return;
+        }
         if (!data || !data.success) {
             resetSearchResults();
+            state.forms = null;
+            renderFormOverview();
             renderSearchNotice(null);
             clearCheaperAlternatives();
             container.innerHTML = noResultsState(query);
@@ -421,11 +514,93 @@
             return;
         }
         state.medicines = data.data || [];
+        state.searchRows = state.medicines;
+        state.forms = data.forms || null;
         state.page = 1;
         renderSearchNotice(data.notice, data.related);
+        renderFormOverview();
+        if (state.category !== "All" && formCount(state.category)) {
+            showFormListings(state.category);
+            return;
+        }
         filterResults();
         loadCheaperAlternatives(data.data[0], requestId);
     }
+
+    // --- form-overview:start
+    // A salt search ("amoxicillin") lists tablets first, so capsules, syrups and
+    // injections of the same salt did not show. The server reports how many
+    // listings exist per form; each chip loads that form's listings.
+    function formCount(family) {
+        const forms = state.forms && state.forms.forms;
+        if (!forms) return 0;
+        const found = forms.find(function (f) { return f.family === family; });
+        return found ? Number(found.count || 0) : 0;
+    }
+
+    function renderFormOverview(loadedCount) {
+        const box = document.getElementById("formOverview");
+        if (!box) return;
+        const forms = state.forms && state.forms.forms;
+        if (!forms || forms.length < 2) {
+            box.hidden = true;
+            box.innerHTML = "";
+            return;
+        }
+        const active = state.formView || "All";
+        const chips = ['<button type="button" data-form-family="All" class="' + (active === "All" ? "active" : "") +
+            '" aria-pressed="' + (active === "All") + '">Best matches</button>'].concat(forms.map(function (f) {
+            const on = active === f.family;
+            return '<button type="button" data-form-family="' + escapeHtml(f.family) + '" class="' + (on ? "active" : "") +
+                '" aria-pressed="' + on + '">' + escapeHtml(f.label) + ' <span class="form-count">' +
+                escapeHtml(String(f.count)) + '</span></button>';
+        }));
+        let note = "";
+        if (active !== "All") {
+            const total = formCount(active);
+            const label = (forms.find(function (f) { return f.family === active; }) || {}).label || active;
+            note = '<p class="form-overview-note">Showing ' + escapeHtml(label.toLowerCase()) + ' listings' +
+                (loadedCount && total > loadedCount ? ' (first ' + loadedCount + ' of ' + total + ', priced first)' : '') +
+                '. Forms differ in dose and use: take the form your doctor prescribed.</p>';
+        }
+        box.innerHTML = '<p class="form-overview-title"><strong>Available forms</strong> of ' +
+            escapeHtml(state.forms.ingredient || state.query) + ' in the catalog</p>' +
+            '<div class="chip-group form-chips">' + chips.join("") + '</div>' + note;
+        box.hidden = false;
+    }
+
+    function syncCategoryButtons(family) {
+        const group = document.getElementById("categoryFilters");
+        if (!group) return;
+        group.querySelectorAll("button").forEach(function (b) {
+            b.classList.toggle("active", (b.dataset.category || "All") === family);
+        });
+    }
+
+    async function showFormListings(family) {
+        const requestId = ++state.searchRequestId;
+        state.category = family;
+        state.formView = family;
+        syncCategoryButtons(family);
+        if (family === "All") {
+            state.medicines = state.searchRows || [];
+            renderFormOverview();
+            filterResults();
+            loadCheaperAlternatives(state.medicines[0], requestId);
+            return;
+        }
+        const container = document.getElementById("searchResults");
+        container.innerHTML = skeletonCards(6);
+        const data = await fetchJson("/api/search?q=" + encodeURIComponent(state.query) +
+            "&form=" + encodeURIComponent(family));
+        if (requestId !== state.searchRequestId) return;
+        // The list holds only this form, so the form filter keeps all of it.
+        state.medicines = (data && data.success && data.data) || [];
+        renderFormOverview(state.medicines.length);
+        filterResults();
+        loadCheaperAlternatives(state.medicines[0], requestId);
+    }
+    // --- form-overview:end
 
     // A misspelled search is retried with catalog spelling. Say plainly which
     // words were searched: a look-alike name can be a different medicine.
@@ -528,7 +703,9 @@
             '<div><p class="eyebrow">' + eyebrow + '</p>' +
             '<h2>' + (priceKnown ? 'Cheaper options for ' : 'Same-composition catalog options for ') +
             escapeHtml(medicine.medicine_name || medicine.name || 'this medicine') + '</h2>' +
-            '<p>' + blurb + '</p></div>' +
+            '<p>' + blurb + '</p>' +
+            (data.injectable_note ? '<p class="injectable-note">' + escapeHtml(data.injectable_note) + '</p>' : '') +
+            '</div>' +
             '<span class="count-badge">' + items.length + '</span>' +
             '</div>' +
             (items.length > 1 ? sortToggle() : '') +
@@ -593,25 +770,45 @@
             '</div>';
     }
 
+    // Visible dosage form + strength on each option card ("Injection · 200mg"),
+    // so it is clear the list compares the same form as the medicine.
+    function formChip(item) {
+        const text = [item.dosage_form, item.strength].filter(Boolean).join(' · ');
+        const listed = listingLabel(item);
+        return (text ? '<span class="form-chip">' + escapeHtml(text) + '</span>' : '') +
+            (listed ? '<small class="listing-label">' + escapeHtml(listed) + '</small>' : '');
+    }
+
+    function outlierNote(item) {
+        return item.price_outlier_low
+            ? '<small class="price-outlier-note">' + escapeHtml(item.price_note || 'Unusually low catalog price: may be old or wrong. Check at the pharmacy.') + '</small>'
+            : '';
+    }
+
     function renderCheaperItems(items, priceKnown, mode) {
         const badges = alternativeBadges(items, priceKnown);
         return sortAlternatives(items, mode).map(function (item) {
             const unitLabel = item.price_per_unit_value
                 ? 'Rs. ' + formatUnitPrice(item.price_per_unit_value) + ' per unit'
-                : (item.savings_basis === 'per pack' ? 'Same pack size' : '');
+                : (item.savings_basis === 'per pack' ? 'Same pack size'
+                    : (item.price_basis ? 'Price per listed pack' : ''));
             const labels = badges[String(item.id)] || [];
             const verified = priceKnown && item.savings_reliable;
             const pill = verified
                 ? '<small class="savings-badge ' + savingsClass(item.savings_percent) + '">Save ' + Number(item.savings_percent).toFixed(0) + '%</small>'
                 : Number(item.estimated_savings_percent || 0) > 0
                     ? '<small class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</small>'
-                    : '';
+                    : item.listed_price_lower
+                        ? '<small class="savings-badge estimated">Lower listed price</small>'
+                        : '';
             const checked = verified ? formatDateValue(item.price_checked_at) : '';
             const source = verified ? (checked ? 'Checked ' + checked : 'Recently checked price') : 'Catalog price (unverified)';
             return '<a class="cheaper-item" href="/medicine/' + encodeURIComponent(item.id) + '">' +
                 '<div class="cheaper-copy"><strong>' + escapeHtml(item.medicine_name) + '</strong>' +
+                formChip(item) +
                 '<small>' + escapeHtml(item.brand_name || item.manufacturer || 'Same composition') +
-                ' · ' + escapeHtml(item.pack_size || 'Pack unknown') + '</small>' +
+                ' · ' + escapeHtml(item.pack_size || (item.price_basis ? 'Pack size not recorded' : 'Pack unknown')) + '</small>' +
+                outlierNote(item) +
                 '</div>' +
                 cheaperPriceBlock(item.price, pill, source, unitLabel) +
                 (labels.length ? '<span class="pick-badges">' + labels.map(function (label) {
@@ -647,8 +844,15 @@
         return Number(item.price_per_unit_value || 0) || Number(item.price || 0);
     }
 
+    // An implausibly low catalog price (flagged by the server) is listed after the others.
+    function outlierRank(item) {
+        return item && item.price_outlier_low ? 1 : 0;
+    }
+
     function sortAlternatives(items, mode) {
         return (items || []).slice().sort(function (a, b) {
+            const flagged = outlierRank(a) - outlierRank(b);
+            if (flagged) return flagged;
             if (mode === "pack") return Number(a.price || 0) - Number(b.price || 0) || unitPriceOf(a) - unitPriceOf(b);
             return unitPriceOf(a) - unitPriceOf(b) || Number(a.price || 0) - Number(b.price || 0);
         });
@@ -657,7 +861,7 @@
     // Labels that are true of the listed options only: the lowest pack price, the
     // lowest price per unit, and a saving backed by two prices checked within 30 days.
     function alternativeBadges(items, priceKnown) {
-        const list = items || [];
+        const list = (items || []).filter(function (item) { return !item.price_outlier_low; });
         const badges = {};
         function add(item, label) {
             const key = String(item.id);
@@ -675,6 +879,19 @@
             });
         }
         return badges;
+    }
+
+    // "Listed as: Injection (pack price)": an injection or infusion is priced per
+    // listed pack (vial, ampoule or bottle), not per dose.
+    function isInjectableForm(form) {
+        return /\b(injection|infusion)s?\b/i.test(String(form || ""));
+    }
+
+    function listingLabel(item) {
+        const form = String((item && (item.dosage_form || item.form)) || "").trim();
+        if (!isInjectableForm(form)) return "";
+        const name = /infusion/i.test(form) ? "Infusion" : "Injection";
+        return "Listed as: " + name + " (pack price, not per dose)";
     }
 
     function alternativesSummary(data) {
@@ -715,13 +932,18 @@
             };
         }
         if (options.length) {
-            const best = sortAlternatives(options, "unit")[0];
+            const plausible = options.filter(function (item) { return !item.price_outlier_low; });
+            const best = sortAlternatives(plausible.length ? plausible : options, "unit")[0];
             const estimate = Number(best.estimated_savings_percent || 0);
             let text = count(data.same_composition_option_count, options.length, "same-composition option") +
-                " at catalog prices. Lowest per unit is " + best.medicine_name + " at " + summaryPrice(best);
+                " at catalog prices. " + (Number(best.price_per_unit_value || 0) > 0 ? "Lowest per unit" : "Lowest listed price") +
+                " is " + best.medicine_name + " at " + summaryPrice(best);
             if (estimate > 0) {
                 text += ", an estimated " + estimate.toFixed(0) + "% less per unit than this medicine's catalog price" +
                     " (estimated saving vs catalog price; prices not verified as current).";
+            } else if (data.injectable) {
+                text += ". Pack sizes are not recorded for most injections, so no saving percentage is estimated." +
+                    " Injections are given by a doctor or nurse, and the product used is the prescriber's decision.";
             } else if (!data.reference_price_available) {
                 text += ". This medicine has no recorded price, so no saving is estimated.";
             } else {
@@ -1414,6 +1636,7 @@
                     ? '<p class="subline also-called">Also called: ' + escapeHtml(d.also_called.join(", ")) + '</p>' : '') +
                 sourceLine(d) +
                 '<div class="alert-box"><span class="icon icon-shield"></span><div><strong>When to get urgent help</strong><p>' + escapeHtml(d.emergency || "Consult a doctor for urgent or worsening symptoms.") + '</p></div></div>' +
+                careNote(d.care_note) +
                 (d.emergency_contacts ? '' : hospitalButton(d.hospital_map, noOtc)) +
                 '</article>' +
                 (sections.length ? topicSections(sections) :
@@ -1589,7 +1812,7 @@
         });
 
         document.querySelector("[data-new-chat]").addEventListener("click", function () {
-            messages.innerHTML = '<div class="chat-row ai"><span class="avatar-icon icon icon-bot"></span><div class="bubble">Hi. I am your MED FINDER assistant. Ask what a medicine contains or where to find same-composition options.</div></div>';
+            messages.innerHTML = '<div class="chat-row ai"><span class="avatar-icon icon icon-bot"></span><div class="bubble">Hi. I am your Med Finder assistant. Ask what a medicine contains or where to find same-composition options.</div></div>';
             suggestions.hidden = false;
         });
 
@@ -1648,7 +1871,8 @@
         const m = normalizeMedicine(item);
         return '<section class="panel glass detail-visual">' +
             medicineVisual(m, "medicine-art", m.rx ? '<span class="rx-badge">Prescription</span>' : '') +
-            '<div class="detail-price-panel"><div class="price' + (m.price ? '' : ' price-missing') + '">' + priceLabel(m) + '</div><div class="mrp">' + priceProvenance(m) + '</div></div>' +
+            '<div class="detail-price-panel"><div class="price' + (m.price ? '' : ' price-missing') + '">' + priceLabel(m) + '</div><div class="mrp">' + priceProvenance(m) + '</div>' +
+            (listingLabel(m) ? '<div class="listing-label">' + escapeHtml(listingLabel(m)) + '</div>' : '') + '</div>' +
             buyActions(item.buy_links, m) +
             '</section>' +
             '<section class="detail-main"><article class="panel surface-only detail-copy">' +
@@ -1666,6 +1890,7 @@
             '<section class="detail-more">' +
             '<div class="detail-info-grid">' +
             usesCard(item.ingredient_uses, item.ingredient_uses_note) +
+            careNote(item.care_note) +
             infoCard("Side Effects", "shield", ["Check the product label", "Report unusual reactions"]) +
             infoCard("Warnings", "heart", [m.rx ? "Prescription required" : "Follow label directions", "Consult a doctor before starting"]) +
             '</div>' +
@@ -1707,6 +1932,13 @@
 
     // Plain-language uses of each recorded ingredient, from a fixed local list.
     // No reliable text for any ingredient: no box at all, rather than filler.
+    // Fixed information text from the server (severe fever: a doctor may give IV fluids).
+    function careNote(text) {
+        if (!text) return '';
+        return '<div class="alert-box care-note" role="note"><span class="icon icon-stethoscope"></span><div>' +
+            '<strong>Severe fever: a doctor decides the treatment</strong><p>' + escapeHtml(text) + '</p></div></div>';
+    }
+
     function usesCard(uses, note) {
         const known = (uses || []).filter(function (u) { return u && u.use; });
         if (!known.length) return '';
@@ -2305,6 +2537,7 @@
             return '<section class="comparison-section same-composition-section">' +
                 '<h3>Same-composition catalog options <span class="count-badge">' + sameOptions.length + '</span></h3>' +
                 '<p class="disclaimer">' + noClaimNote + ' Same ingredients, strength and form. Ask your doctor or pharmacist before switching.</p>' +
+                (data && data.injectable_note ? '<p class="disclaimer injectable-note">' + escapeHtml(data.injectable_note) + '</p>' : '') +
                 '<div class="substitutes-list">' + sameOptions.map(function (item, idx) {
                     const unit = item.price_per_unit_value
                         ? 'Rs. ' + formatUnitPrice(item.price_per_unit_value) + ' per unit'
@@ -2317,12 +2550,16 @@
                         '<div class="comparison-price"><span class="price-large">Rs. ' + formatPrice(item.price) + '</span>' +
                         (Number(item.estimated_savings_percent || 0) > 0
                             ? '<span class="savings-badge estimated">Est. save ' + Number(item.estimated_savings_percent).toFixed(0) + '%</span>'
-                            : '') +
+                            : item.listed_price_lower
+                                ? '<span class="savings-badge estimated">Lower listed price</span>'
+                                : '') +
                         '<span class="comparison-source">Catalog price (unverified)</span></div></div>' +
+                        (listingLabel(item) ? '<p class="listing-label">' + escapeHtml(listingLabel(item)) + '</p>' : '') +
+                        outlierNote(item) +
                         '<div class="comparison-details">' +
                         '<span class="badge">' + escapeHtml(item.dosage_form || 'Form') + '</span>' +
                         '<span class="badge">' + escapeHtml(item.strength || 'Strength') + '</span>' +
-                        '<span class="badge">' + escapeHtml(item.pack_size || 'Pack unknown') + '</span>' +
+                        '<span class="badge">' + escapeHtml(item.pack_size || (item.price_basis ? 'Pack size not recorded' : 'Pack unknown')) + '</span>' +
                         (unit ? '<span class="badge secondary">' + escapeHtml(unit) + '</span>' : '') +
                         '<span class="comparison-source">' + priceProvenance(normalizeMedicine(item)) + '</span>' +
                         '</div>' +

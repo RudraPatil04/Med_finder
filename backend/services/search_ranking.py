@@ -17,6 +17,7 @@ FORM_WORDS = frozenset("""
 tablet tablets tab tabs capsule capsules cap caps syrup suspension injection
 infusion cream ointment gel drops drop spray inhaler solution oral lotion
 powder sachet granules strip bottle vial ampoule kit
+injections inj injectable iv vials
 """.split())
 UNIT_WORDS = frozenset("mg mcg ug g gm kg ml l iu unit units w v ww wv".split())
 
@@ -227,6 +228,13 @@ def generic_ingredient(key):
         return None
     if key in ingredients:
         return key
+    # "Diclofenac sodium" / "diclofenac potassium": the catalog stores the base
+    # name, so a salt word typed after it still names that ingredient.
+    base = _strip_salts(key)
+    if base != key:
+        base = INGREDIENT_SYNONYMS.get(base, base)
+        if base in ingredients:
+            return base
     # A query that is most of one ingredient name ("cefixim", "domperidon")
     # is that ingredient; a short brand stem ("atorva", "telma") is not.
     prefixed = [(count, norm) for norm, count in ingredients.items()
