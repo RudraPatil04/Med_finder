@@ -21,6 +21,7 @@
     document.addEventListener("DOMContentLoaded", function () {
         setupNavigation();
         setupGlobalSearch();
+        setupDemoPicker();
         setupFaq();
         setupHomeMedicines();
         setupSearchPage();
@@ -47,6 +48,22 @@
         toggle.addEventListener("click", function () {
             const open = nav.classList.toggle("open");
             toggle.setAttribute("aria-expanded", String(open));
+        });
+    }
+
+    // Checked-medicines dropdown: choosing one opens its search right away.
+    // The form also works without this (Show button, plain GET /search?q=).
+    function setupDemoPicker() {
+        document.querySelectorAll("[data-demo-picker]").forEach(function (form) {
+            const select = form.querySelector("select[name='q']");
+            if (!select) return;
+            const current = new URLSearchParams(window.location.search).get("q");
+            if (current && Array.prototype.some.call(select.options, function (o) { return o.value === current; })) {
+                select.value = current;
+            }
+            select.addEventListener("change", function () {
+                if (select.value) form.submit();
+            });
         });
     }
 

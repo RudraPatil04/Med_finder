@@ -1394,3 +1394,31 @@ h1, h2, h3, h4 {
 .rx-comp { color: var(--muted); font-size: 13.5px; }
 .rx-reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .rx-reasons li { background: var(--sage); border: 1px solid var(--border); border-radius: 99px; padding: 5px 12px; font-size: 14px; }
+
+/* Checked medicines picker (home + search page). */
+.demo-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    min-width: 0;
+    max-width: 100%;
+}
+.demo-picker select {
+    flex: 1 1 260px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+}
+.demo-picker select:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.demo-picker .pf-btn { min-height: 44px; }
+.search-page > .demo-picker { margin: 0 0 16px; }
