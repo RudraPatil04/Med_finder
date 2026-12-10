@@ -39,6 +39,7 @@ ROWS = [
     ("Dynapar SR 100 Tablet", "Dynapar", "100mg", "Tablet", "Diclofenac (100mg)"),
     ("Dynapar AQ 75mg Injection", "Dynapar", "75mg", "Injection", "Diclofenac (75mg)"),
     ("Dynaparin 75mg Injection", "Dynaparin", "75mg", "Injection", "Diclofenac (75mg)"),
+    ("Volinflam 1% Gel", "Volinflam", "1%", "Gel", "Diclofenac (1%)"),
     ("Amoxil 500mg Capsule", "Amoxil", "500mg", "Capsule", "Amoxycillin (500mg)"),
     ("Amoxil 250mg Tablet", "Amoxil", "250mg", "Tablet", "Amoxycillin (250mg)"),
     ("Amoxil 500mg Injection", "Amoxil", "500mg", "Injection", "Amoxycillin (500mg)"),
@@ -163,6 +164,28 @@ class SearchRankingTests(unittest.TestCase):
         # Form words only count as whole words ("Captopril" is not "cap").
         self.assertEqual(medicine_service._requested_forms("captopril"), ())
         self.assertEqual(medicine_service._requested_forms("Tablet"), ("tablet",))
+
+    def test_misspelled_salt_finds_its_products(self):
+        # The professor's search. ("diclofinace" also corrects on the real
+        # catalog, where 8,000+ diclofenac products outweigh the extra letter.)
+        for query in ("diclofinac", "diclofenak", "Diclofinac"):
+            result = self.detailed(query)
+            self.assertEqual(result["corrected_query"], "diclofenac", query)
+            self.assertIn("Dynapar Tablet", [row["medicine_name"] for row in result["rows"]], query)
+
+    def test_salt_word_after_the_ingredient_is_still_a_salt_search(self):
+        # The catalog stores "diclofenac"; a typed "sodium" must not cut the
+        # list down to rows that happen to have "sodium" in their name.
+        names = self.names_detailed("diclofenac sodium")
+        self.assertIn("Dynapar Tablet", names)
+        self.assertIn("Dynapar AQ 75mg Injection", names)
+        self.assertEqual(set(names), set(self.names_detailed("diclofenac")))
+        self.assertIn("Dynapar Tablet", self.names_detailed("Diclofenac Potassium"))
+
+    def test_gel_word_lists_gels_first(self):
+        self.assertEqual(self.names_detailed("diclofenac gel")[0], "Volinflam 1% Gel")
+        self.assertTrue(self.names_detailed("diclofenac")[0].endswith("Tablet"))
+        self.assertEqual(medicine_service._requested_forms("angel"), ())
 
     def names_detailed(self, query):
         return [row["medicine_name"] for row in self.detailed(query)["rows"]]

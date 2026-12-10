@@ -228,6 +228,13 @@ def generic_ingredient(key):
         return None
     if key in ingredients:
         return key
+    # "Diclofenac sodium" / "diclofenac potassium": the catalog stores the base
+    # name, so a salt word typed after it still names that ingredient.
+    base = _strip_salts(key)
+    if base != key:
+        base = INGREDIENT_SYNONYMS.get(base, base)
+        if base in ingredients:
+            return base
     # A query that is most of one ingredient name ("cefixim", "domperidon")
     # is that ingredient; a short brand stem ("atorva", "telma") is not.
     prefixed = [(count, norm) for norm, count in ingredients.items()

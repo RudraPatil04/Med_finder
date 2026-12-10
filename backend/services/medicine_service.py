@@ -114,6 +114,8 @@ _QUERY_FORM_WORDS = (
     (("tablet", "tablets", "tab", "tabs"), ("tablet",)),
     (("capsule", "capsules", "cap", "caps"), ("capsule",)),
     (("syrup", "suspension"), ("syrup", "suspension", "dry syrup")),
+    (("gel", "gels", "cream", "creams", "ointment", "ointments", "lotion"),
+     ("gel", "cream", "ointment", "lotion", "emulgel")),
 )
 
 
